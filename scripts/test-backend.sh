@@ -76,3 +76,7 @@ INSERT INTO usuarios (nome, email, senha, tipo)
 VALUES ('Admin CI', 'admin@example.test', crypt('senha-ficticia-ci', gen_salt('bf')), 'ADMIN');
 SQL
 python3 scripts/test-api.py "$backend_port"
+
+if [[ ${KADY_TEST_BROWSER:-0} == 1 ]]; then
+  (cd frontend && node tests/admin-real.mjs "$backend_port")
+fi

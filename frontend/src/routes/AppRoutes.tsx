@@ -2,7 +2,11 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import PageLoader from '../components/feedback/PageLoader'
 import { useAuth } from '../hooks/useAuth'
 import PersonalLayout from '../layouts/PersonalLayout'
-import AdminPlaceholderPage from '../pages/AdminPlaceholderPage'
+import AdminLayout from '../pages/admin/AdminLayout'
+import AdminInicio from '../pages/admin/AdminInicio'
+import { AdminUsuarios, AdminUsuarioDetalhe, AdminUsuarioNovo } from '../pages/admin/AdminUsuarios'
+import AdminVinculos from '../pages/admin/AdminVinculos'
+import AdminExercicios from '../pages/admin/AdminExercicios'
 import AlunoLayout from '../layouts/AlunoLayout'
 import AlunoTreinosPage from '../pages/aluno/AlunoTreinosPage'
 import AlunoTreinoPage from '../pages/aluno/AlunoTreinoPage'
@@ -65,7 +69,14 @@ function AppRoutes() {
           </Route>
         </Route>
         <Route element={<RoleRoute roles={['ADMIN']} />}>
-          <Route path="/admin" element={<AdminPlaceholderPage />} />
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route index element={<AdminInicio />} />
+            <Route path="usuarios" element={<AdminUsuarios />} />
+            <Route path="usuarios/novo" element={<AdminUsuarioNovo />} />
+            <Route path="usuarios/:id" element={<AdminUsuarioDetalhe />} />
+            <Route path="vinculos" element={<AdminVinculos />} />
+            <Route path="exercicios" element={<AdminExercicios />} />
+          </Route>
         </Route>
       </Route>
 

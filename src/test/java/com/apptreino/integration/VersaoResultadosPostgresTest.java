@@ -190,6 +190,96 @@ class VersaoResultadosPostgresTest {
     }
 
     @Test
+    void consultasAdministrativasFiltramEPaginamSemExporSenhas() throws Exception {
+        String admin = token("admin@example.test");
+        http.perform(get("/admin/resumo").header("Authorization", admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.alunos").isNumber())
+                .andExpect(jsonPath("$.personais").isNumber())
+                .andExpect(jsonPath("$.vinculos").isNumber());
+        http.perform(get("/admin/usuarios").param("tipo", "PERSONAL").param("tamanho", "1")
+                        .header("Authorization", admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalItens").value(2))
+                .andExpect(jsonPath("$.totalPaginas").value(2)).andExpect(jsonPath("$.itens.length()").value(1))
+                .andExpect(jsonPath("$.itens[0].tipo").value("PERSONAL"))
+                .andExpect(jsonPath("$.itens[0].senha").doesNotExist());
+        http.perform(get("/admin/usuarios").param("busca", "ALUNO@EXAMPLE").param("tipo", "ALUNO")
+                        .header("Authorization", admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.itens[0].id").value(2));
+        http.perform(get("/admin/usuarios").param("busca", "Aluno").param("semVinculo", "true")
+                        .header("Authorization", admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.itens").isEmpty());
+        http.perform(get("/admin/usuarios/2").header("Authorization", admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.nome").value("Aluno"))
+                .andExpect(jsonPath("$.senha").doesNotExist());
+        http.perform(get("/admin/usuarios/999999").header("Authorization", admin)).andExpect(status().isNotFound());
+        http.perform(get("/admin/usuarios").param("tamanho", "101").header("Authorization", admin)).andExpect(status().isBadRequest());
+        http.perform(get("/admin/usuarios").param("tipo", "INVÁLIDO").header("Authorization", admin)).andExpect(status().isBadRequest());
+        http.perform(get("/admin/vinculos").param("busca", "ALUNO@EXAMPLE").header("Authorization", admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.itens[0].alunoId").value(2));
+    }
+
+    @Test
+    void gravaVinculoApenasComoAdminEResolveConcorrencia() throws Exception {
+        String admin = token("admin@example.test");
+        String personal = token("personal@example.test");
+        http.perform(post("/personais/1/alunos/3").header("Authorization", personal)).andExpect(status().isForbidden());
+        http.perform(post("/personais/2/alunos/3").header("Authorization", admin)).andExpect(status().isBadRequest());
+        http.perform(post("/personais/1/alunos/4").header("Authorization", admin)).andExpect(status().isBadRequest());
+        var inicio = new CyclicBarrier(2);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var primeiro = pool.submit(() -> criarVinculoConcorrente(admin, 1, inicio));
+            var segundo = pool.submit(() -> criarVinculoConcorrente(admin, 4, inicio));
+            assertEquals(List.of(201, 409), List.of(primeiro.get(10, TimeUnit.SECONDS),
+                    segundo.get(10, TimeUnit.SECONDS)).stream().sorted().toList());
+        }
+        assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM vinculos_personal_aluno WHERE aluno_id=3", Integer.class));
+        http.perform(post("/personais/1/alunos/3").header("Authorization", admin)).andExpect(status().isConflict());
+    }
+
+    private int criarVinculoConcorrente(String admin, long personal, CyclicBarrier inicio) throws Exception {
+        inicio.await(5, TimeUnit.SECONDS);
+        return http.perform(post("/personais/{personal}/alunos/3", personal).header("Authorization", admin))
+                .andReturn().getResponse().getStatus();
+    }
+
+    @Test
+    void apenasAdminGerenciaCatalogoEPrescricaoContinuaVendoExercicioExistente() throws Exception {
+        String admin = token("admin@example.test");
+        String personal = token("personal@example.test");
+        String aluno = token("aluno@example.test");
+        for (String path : List.of("/admin/resumo", "/admin/usuarios", "/admin/usuarios/2", "/admin/vinculos", "/admin/exercicios")) {
+            http.perform(get(path)).andExpect(status().isUnauthorized());
+            for (String perfil : List.of(personal, aluno)) {
+                http.perform(get(path).header("Authorization", perfil)).andExpect(status().isForbidden());
+            }
+        }
+        String exercicio = """
+                {"nome":"Remada administrativa","descricao":"Descrição fictícia","ativo":false}
+                """;
+        for (String perfil : List.of(personal, aluno)) {
+            http.perform(post("/exercicios").header("Authorization", perfil).contentType(MediaType.APPLICATION_JSON)
+                    .content(exercicio)).andExpect(status().isForbidden());
+            http.perform(put("/exercicios/1").header("Authorization", perfil).contentType(MediaType.APPLICATION_JSON)
+                    .content(exercicio)).andExpect(status().isForbidden());
+        }
+        http.perform(post("/exercicios").header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
+                .content("{}")).andExpect(status().isBadRequest());
+        http.perform(post("/exercicios").header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
+                .content(exercicio)).andExpect(status().isCreated()).andExpect(jsonPath("$.ativo").value(false));
+        long id = jdbc.queryForObject("SELECT id FROM exercicios WHERE nome='Remada administrativa'", Long.class);
+        http.perform(get("/admin/exercicios").param("busca", "fictícia").param("ativo", "false").header("Authorization", admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.itens[0].id").value(id));
+        http.perform(get("/exercicios").header("Authorization", personal)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + id + ")]").isEmpty());
+        http.perform(put("/exercicios/{id}", id).header("Authorization", admin).contentType(MediaType.APPLICATION_JSON)
+                .content(exercicio.replace("false", "true"))).andExpect(status().isOk()).andExpect(jsonPath("$.ativo").value(true));
+        http.perform(get("/exercicios").header("Authorization", personal)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id == " + id + ")]").isNotEmpty());
+        http.perform(get("/treinos/1/exercicios").header("Authorization", personal)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].exercicioId").value(1));
+    }
+
+    @Test
     void migraLegadoEImpedePerdaDeResultadosConcorrentes() throws Exception {
         String aluno = token("aluno@example.test");
         String outro = token("outro@example.test");

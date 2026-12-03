@@ -30,3 +30,5 @@ npm audit --omit=dev
 Os testes do Chromium usam uma API simulada. Para desenvolvimento interativo, aponte o backend para um PostgreSQL local dedicado, configure as variáveis do [guia operacional](docs/publicacao.md) e inicie com `mvn spring-boot:run`. No frontend, use `VITE_API_URL` com o endereço local do backend antes de executar `npm run dev`.
 
 O workflow **Validação do Kady** verifica PRs e pode ser executado manualmente. Ele não publica serviços. Consulte o [guia operacional](docs/publicacao.md) para configuração, publicação e recuperação.
+
+O [guia da área administrativa](docs/area-administrativa.md) documenta os endpoints e os testes de ponta a ponta.

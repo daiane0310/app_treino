@@ -12,6 +12,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.sql.SQLException;
 import java.util.NoSuchElementException;
 import java.util.List;
 
@@ -38,7 +39,9 @@ public class VinculoPersonalAlunoService {
         Usuario solicitante = usuarioRepository.findByEmail(authentication.getName())
                 .orElseThrow(() -> new NoSuchElementException("Usuário autenticado não encontrado"));
 
-        validarPermissao(solicitante, personalId);
+        if (solicitante.getTipo() != TipoUsuario.ADMIN) {
+            throw new AccessDeniedException("Somente administradores podem criar vínculos");
+        }
 
         Usuario personal = usuarioRepository.findById(personalId)
                 .orElseThrow(() -> new NoSuchElementException("Personal não encontrado"));
@@ -64,7 +67,10 @@ public class VinculoPersonalAlunoService {
         try {
             return vinculoRepository.saveAndFlush(new VinculoPersonalAluno(personal, aluno));
         } catch (DataIntegrityViolationException exception) {
-            throw new IllegalStateException("Aluno já possui vínculo com um personal", exception);
+            if (exception.getMostSpecificCause() instanceof SQLException sql && "23505".equals(sql.getSQLState())) {
+                throw new IllegalStateException("Aluno já possui vínculo com um personal", exception);
+            }
+            throw exception;
         }
     }
 
@@ -83,18 +89,5 @@ public class VinculoPersonalAlunoService {
                 .stream()
                 .map(vinculo -> new AlunoResumoResponse(vinculo.getAluno()))
                 .toList();
-    }
-
-    private void validarPermissao(Usuario solicitante, Long personalId) {
-        if (solicitante.getTipo() == TipoUsuario.ADMIN) {
-            return;
-        }
-
-        if (solicitante.getTipo() != TipoUsuario.PERSONAL
-                || !solicitante.getId().equals(personalId)) {
-            throw new AccessDeniedException(
-                    "PERSONAL só pode criar vínculo usando seu próprio usuário"
-            );
-        }
     }
 }

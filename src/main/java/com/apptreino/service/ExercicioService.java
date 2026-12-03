@@ -39,7 +39,8 @@ public class ExercicioService {
     }
 
     @Transactional
-    public ExercicioResponse criarExercicio(ExercicioCreateRequest request) {
+    public ExercicioResponse criarExercicio(ExercicioCreateRequest request, Authentication authentication) {
+        validarAdministrador(authentication);
         validarNome(request.getNome());
 
         String nome = request.getNome().trim();
@@ -47,7 +48,7 @@ public class ExercicioService {
             throw new IllegalStateException("Já existe um exercício com este nome");
         }
 
-        Exercicio exercicio = new Exercicio(nome, request.getDescricao(), request.isAtivo());
+        Exercicio exercicio = new Exercicio(nome, validarDescricao(request.getDescricao()), request.isAtivo());
         return new ExercicioResponse(exercicioRepository.save(exercicio));
     }
 
@@ -57,15 +58,7 @@ public class ExercicioService {
             ExercicioUpdateRequest request,
             Authentication authentication
     ) {
-        Usuario solicitante = usuarioRepository.findByEmail(authentication.getName())
-                .orElseThrow(() -> new NoSuchElementException(
-                        "Usuário autenticado não encontrado"
-                ));
-
-        if (solicitante.getTipo() != TipoUsuario.ADMIN
-                && solicitante.getTipo() != TipoUsuario.PERSONAL) {
-            throw new AccessDeniedException("Usuário sem permissão para editar exercícios");
-        }
+        validarAdministrador(authentication);
 
         Exercicio exercicio = exercicioRepository.findById(exercicioId)
                 .orElseThrow(() -> new NoSuchElementException("Exercício não encontrado"));
@@ -77,13 +70,34 @@ public class ExercicioService {
             throw new IllegalStateException("Já existe um exercício com este nome");
         }
 
-        exercicio.atualizar(nome, request.getDescricao(), request.isAtivo());
+        exercicio.atualizar(nome, validarDescricao(request.getDescricao()), request.isAtivo());
         return new ExercicioResponse(exercicioRepository.saveAndFlush(exercicio));
+    }
+
+    private void validarAdministrador(Authentication authentication) {
+        Usuario solicitante = usuarioRepository.findByEmail(authentication.getName())
+                .orElseThrow(() -> new NoSuchElementException(
+                        "Usuário autenticado não encontrado"
+                ));
+
+        if (solicitante.getTipo() != TipoUsuario.ADMIN) {
+            throw new AccessDeniedException("Somente administradores podem alterar o catálogo");
+        }
+    }
+
+    private String validarDescricao(String descricao) {
+        if (descricao != null && descricao.indexOf(0) >= 0) {
+            throw new IllegalArgumentException("Descrição do exercício inválida");
+        }
+        return descricao;
     }
 
     private void validarNome(String nome) {
         if (nome == null || nome.isBlank()) {
             throw new IllegalArgumentException("Nome do exercício é obrigatório");
+        }
+        if (nome.trim().length() > 255 || nome.indexOf(0) >= 0) {
+            throw new IllegalArgumentException("Informe um nome de exercício válido de até 255 caracteres");
         }
     }
 }

@@ -20,8 +20,26 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Preparar Chromium para integração
+        working-directory: frontend
+        run: |
+          npm ci --include=dev
+          npx playwright install --with-deps chromium
       - name: Compilar e testar com PostgreSQL descartável
+        env:
+          KADY_TEST_BROWSER: '1'
         run: scripts/test-backend.sh
+      - name: Guardar screenshots administrativos
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: kady-area-administrativa
+          path: target/admin-screenshots/
+          if-no-files-found: error
       - name: Auditar dependências empacotadas
         env:
           GITHUB_TOKEN: ${{ github.token }}
