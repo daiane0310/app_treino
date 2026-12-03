@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 
 import com.apptreino.dto.AcompanhamentoResponse.Opcao;
 import com.apptreino.dto.AcompanhamentoResponse.Ponto;
+import com.apptreino.dto.PersonalResumoResponse.Atividade;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
@@ -57,6 +58,17 @@ public interface ExecucaoTreinoRepository extends JpaRepository<ExecucaoTreino, 
 
     @Query("select count(e) from ExecucaoTreino e where " + ESCOPO + CONCLUIDO + PERIODO)
     long frequencia(long aluno, Long personal, Instant inicio, Instant fim);
+
+    @Query("""
+            select new com.apptreino.dto.PersonalResumoResponse$Atividade(
+                e.id, e.aluno.id, e.aluno.nome, e.treinoNomeSnapshot, e.iniciadoEm, e.status)
+            from ExecucaoTreino e
+            where e.treino.personal.id = :personal and exists (
+                select v.id from VinculoPersonalAluno v
+                where v.aluno = e.aluno and v.personal.id = :personal and e.treino.criadoEm >= v.criadoEm)
+            order by e.iniciadoEm desc, e.id desc
+            """)
+    List<Atividade> atividadesRecentes(long personal, Pageable pagina);
 
     String EXERCICIOS = " from ExecucaoExercicio x join x.execucaoTreino e ";
     String SERIES = " join ExecucaoSerie s on s.execucaoExercicio = x ";

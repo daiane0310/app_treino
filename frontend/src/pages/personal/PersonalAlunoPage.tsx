@@ -11,6 +11,7 @@ import type { AlunoResumoResponse } from '../../types/aluno'
 import type { TreinoCreateRequest, TreinoResponse } from '../../types/treino'
 import { getErrorMessage } from '../../utils/getErrorMessage'
 import styles from './PersonalAlunoPage.module.css'
+import acompanhamento from '../../components/acompanhamento/Acompanhamento.module.css'
 
 function parseAlunoId(value: string | undefined): number | null {
   if (!value || !/^[1-9]\d*$/.test(value)) {
@@ -232,6 +233,10 @@ function PersonalAlunoPage() {
             <p className={styles.eyebrow}>Acompanhamento do aluno</p>
             <h1>{aluno.nome}</h1>
             <p>{aluno.email}</p>
+            <nav className={acompanhamento.actions} aria-label="Resultados do aluno">
+              <Link className={acompanhamento.button} to="historico">Histórico de resultados</Link>
+              <Link className={acompanhamento.button} to="evolucao">Evolução do aluno</Link>
+            </nav>
           </header>
 
           <section className={styles.workouts} aria-labelledby="workouts-title">

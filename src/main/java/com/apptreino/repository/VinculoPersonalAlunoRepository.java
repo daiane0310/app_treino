@@ -12,6 +12,8 @@ import java.util.Optional;
 
 public interface VinculoPersonalAlunoRepository extends JpaRepository<VinculoPersonalAluno, Long> {
 
+    long countByPersonalId(Long personalId);
+
     boolean existsByAlunoId(Long alunoId);
 
     Optional<VinculoPersonalAluno> findByAlunoId(Long alunoId);

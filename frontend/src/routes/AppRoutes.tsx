@@ -17,6 +17,7 @@ import NotFoundPage from '../pages/errors/NotFoundPage'
 import PersonalAlunoPage from '../pages/personal/PersonalAlunoPage'
 import PersonalAlunosPage from '../pages/personal/PersonalAlunosPage'
 import PersonalHomePage from '../pages/personal/PersonalHomePage'
+import { PersonalAcompanhamento, PersonalResultado } from '../pages/personal/PersonalAcompanhamento'
 import PersonalTreinoPage from '../pages/personal/PersonalTreinoPage'
 import ProtectedRoute from './ProtectedRoute'
 import PublicOnlyRoute from './PublicOnlyRoute'
@@ -55,6 +56,9 @@ function AppRoutes() {
               path="alunos/:alunoId"
               element={<PersonalAlunoPage />}
             />
+            <Route path="alunos/:alunoId/historico" element={<PersonalAcompanhamento />} />
+            <Route path="alunos/:alunoId/evolucao" element={<PersonalAcompanhamento evolucao />} />
+            <Route path="resultados/:execucaoId" element={<PersonalResultado />} />
             <Route
               path="alunos/:alunoId/treinos/:treinoId"
               element={<PersonalTreinoPage />}
