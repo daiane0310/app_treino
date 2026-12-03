@@ -52,8 +52,9 @@ class PersonalResumoControllerTest {
     }
 
     private void autenticar(TipoUsuario tipo) {
-        when(auth.getName()).thenReturn("conta@example.test");
-        when(usuarios.findByEmail(auth.getName())).thenReturn(Optional.of(
-                new Usuario(8L, "Conta fictícia", auth.getName(), null, tipo)));
+        String email = "conta@example.test";
+        when(auth.getName()).thenReturn(email);
+        when(usuarios.findByEmail(email)).thenReturn(Optional.of(
+                new Usuario(8L, "Conta fictícia", email, null, tipo)));
     }
 }
