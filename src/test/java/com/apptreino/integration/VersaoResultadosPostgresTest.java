@@ -366,7 +366,18 @@ class VersaoResultadosPostgresTest {
         var novo = salvar(aluno, payload(1, vencedor));
         assertEquals(200, novo.getResponse().getStatus());
         jsonPath("$.versaoResultados").value(2).match(novo);
-        http.perform(post("/execucoes/1/finalizar").header("Authorization", aluno)).andExpect(status().isOk());
+        var simultaneo = new CyclicBarrier(2);
+        Callable<Integer> finalizar = () -> {
+            simultaneo.await(5, TimeUnit.SECONDS);
+            return http.perform(post("/execucoes/1/finalizar").header("Authorization", aluno))
+                    .andReturn().getResponse().getStatus();
+        };
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var primeira = pool.submit(finalizar);
+            var segunda = pool.submit(finalizar);
+            assertEquals(List.of(200, 409), List.of(primeira.get(10, TimeUnit.SECONDS),
+                    segunda.get(10, TimeUnit.SECONDS)).stream().sorted().toList());
+        }
         assertEquals(409, salvar(aluno, payload(2, 99)).getResponse().getStatus());
         conferirBanco(2, vencedor, "atualizado");
     }

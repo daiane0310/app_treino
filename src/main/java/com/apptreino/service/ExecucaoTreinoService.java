@@ -172,7 +172,8 @@ public class ExecucaoTreinoService {
             Authentication authentication
     ) {
         Usuario aluno = buscarAlunoAutenticado(authentication);
-        ExecucaoTreino execucao = buscarExecucao(execucaoId);
+        ExecucaoTreino execucao = execucaoTreinoRepository.findByIdForFinalizacao(execucaoId)
+                .orElseThrow(() -> new NoSuchElementException("Execução não encontrada"));
         validarPropriedadeDoAluno(execucao, aluno);
         validarEmAndamento(execucao);
 

@@ -23,6 +23,10 @@ public interface ExecucaoTreinoRepository extends JpaRepository<ExecucaoTreino, 
     @Query("select e from ExecucaoTreino e where e.id = :id")
     Optional<ExecucaoTreino> findByIdForResultSave(@Param("id") Long id);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select e from ExecucaoTreino e where e.id = :id")
+    Optional<ExecucaoTreino> findByIdForFinalizacao(@Param("id") Long id);
+
     boolean existsByTreinoIdAndAlunoIdAndStatus(
             Long treinoId,
             Long alunoId,

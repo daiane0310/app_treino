@@ -61,7 +61,10 @@ test('habilita login rapidamente, envia apenas uma autenticação e mantém o re
     checks.push(route.request().headers())
     await route.fulfill({ body: backendMarker })
   })
-  await page.route('**/api/alunos/me/**', route => route.fulfill({ json: [] }))
+  await page.route('**/api/alunos/me/**', route => route.fulfill({
+    json: new URL(route.request().url()).pathname.includes('/acompanhamento/')
+      ? { itens: [], pagina: 0, temProxima: false } : [],
+  }))
   let logins = 0
   let body
   await page.route(loginPath, async route => {

@@ -4,7 +4,7 @@ import EmptyState from '../../components/feedback/EmptyState'
 import ErrorState from '../../components/feedback/ErrorState'
 import PageLoader from '../../components/feedback/PageLoader'
 import { getMeusTreinos } from '../../services/treinoService'
-import { getMinhasExecucoes } from '../../services/execucaoTreinoService'
+import { getSessoesEmAndamento } from '../../services/execucaoTreinoService'
 import type { ExecucaoTreinoResumoResponse } from '../../types/execucaoTreino'
 import type { TreinoResponse } from '../../types/treino'
 import { alunoError } from './alunoUtils'
@@ -19,7 +19,7 @@ export default function AlunoTreinosPage() {
     let active = true
     setTreinos(null)
     setError(null)
-    Promise.all([getMeusTreinos(), getMinhasExecucoes()]).then(([data, execucoes]) => {
+    Promise.all([getMeusTreinos(), getSessoesEmAndamento()]).then(([data, execucoes]) => {
       if (active) {
         setTreinos(data.filter(treino => treino.ativo))
         setSessoes(execucoes.filter(execucao => execucao.status === 'EM_ANDAMENTO'))

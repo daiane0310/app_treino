@@ -8,6 +8,7 @@ import { AdminUsuarios, AdminUsuarioDetalhe, AdminUsuarioNovo } from '../pages/a
 import AdminVinculos from '../pages/admin/AdminVinculos'
 import AdminExercicios from '../pages/admin/AdminExercicios'
 import AlunoLayout from '../layouts/AlunoLayout'
+import { AlunoInicio, AlunoHistorico, AlunoEvolucao, AlunoResultado } from '../pages/aluno/AlunoAcompanhamento'
 import AlunoTreinosPage from '../pages/aluno/AlunoTreinosPage'
 import AlunoTreinoPage from '../pages/aluno/AlunoTreinoPage'
 import AlunoExecucaoPage from '../pages/aluno/AlunoExecucaoPage'
@@ -63,7 +64,11 @@ function AppRoutes() {
         </Route>
         <Route element={<RoleRoute roles={['ALUNO']} />}>
           <Route path="/aluno" element={<AlunoLayout />}>
-            <Route index element={<AlunoTreinosPage />} />
+            <Route index element={<AlunoInicio />} />
+            <Route path="treinos" element={<AlunoTreinosPage />} />
+            <Route path="historico" element={<AlunoHistorico />} />
+            <Route path="historico/:execucaoId" element={<AlunoResultado />} />
+            <Route path="evolucao" element={<AlunoEvolucao />} />
             <Route path="treinos/:treinoId" element={<AlunoTreinoPage />} />
             <Route path="execucoes/:execucaoId" element={<AlunoExecucaoPage />} />
           </Route>

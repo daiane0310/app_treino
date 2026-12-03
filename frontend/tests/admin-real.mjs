@@ -177,6 +177,7 @@ try {
 
   const aluno = await browser.newPage({ baseURL })
   await login(aluno, 'livia@example.test', '/aluno')
+  await aluno.getByRole('navigation', { name: 'Navegação do aluno' }).getByRole('link', { name: 'Treinos', exact: true }).click()
   await aluno.getByRole('link', { name: /Abrir treino.*Treino de integração/ }).click()
   await aluno.getByRole('button', { name: 'Iniciar treino' }).click()
   await aluno.getByLabel('Repetições realizadas série 1').fill('9')
