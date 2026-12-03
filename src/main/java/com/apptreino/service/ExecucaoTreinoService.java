@@ -206,7 +206,13 @@ public class ExecucaoTreinoService {
             throw new IllegalArgumentException("Usuário informado não é aluno");
         }
 
-        return buscarHistoricoDoAluno(alunoId);
+        if (solicitante.getTipo() == TipoUsuario.ADMIN) {
+            return buscarHistoricoDoAluno(alunoId);
+        }
+        return execucaoTreinoRepository.historico(alunoId, solicitante.getId(), null, null, null, null,
+                org.springframework.data.domain.Pageable.unpaged(org.springframework.data.domain.Sort.by(
+                        org.springframework.data.domain.Sort.Direction.DESC, "iniciadoEm", "id")))
+                .map(ExecucaoTreinoResumoResponse::new).getContent();
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -257,10 +263,11 @@ public class ExecucaoTreinoService {
         }
 
         return solicitante.getTipo() == TipoUsuario.PERSONAL
-                && vinculoRepository.existsByPersonalIdAndAlunoId(
-                        solicitante.getId(),
-                        alunoId
-                );
+                && execucao.getTreino().getPersonal().getId().equals(solicitante.getId())
+                && vinculoRepository.findByAlunoId(alunoId)
+                        .filter(vinculo -> vinculo.getPersonal().getId().equals(solicitante.getId()))
+                        .map(vinculo -> !execucao.getTreino().getCriadoEm().isBefore(vinculo.getCriadoEm()))
+                        .orElse(false);
     }
 
     private Usuario buscarAlunoAutenticado(Authentication authentication) {

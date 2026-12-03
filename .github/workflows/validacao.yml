@@ -43,6 +43,14 @@ jobs:
           name: kady-area-administrativa
           path: target/admin-screenshots/
           if-no-files-found: error
+      - name: Guardar screenshots do acompanhamento
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: kady-acompanhamento
+          path: |
+            target/aluno-screenshots/
+            target/personal-screenshots/
+          if-no-files-found: ignore
       - name: Auditar dependências empacotadas
         env:
           GITHUB_TOKEN: ${{ github.token }}

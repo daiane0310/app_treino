@@ -280,6 +280,48 @@ class VersaoResultadosPostgresTest {
     }
 
     @Test
+    void acompanhamentoUsaFiltrosEscopoEResultadosPersistidos() throws Exception {
+        String aluno = token("aluno@example.test");
+        String personal = token("personal@example.test");
+        String externo = token("personal2@example.test");
+        String admin = token("admin@example.test");
+        String propio = "/alunos/me/acompanhamento";
+        String alunoDoPersonal = "/alunos/2/acompanhamento";
+        http.perform(get(propio + "/historico").param("treino", "1").header("Authorization", aluno))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.itens[0].id").value(1));
+        http.perform(get(propio + "/historico").param("inicio", "2099-01-01T00:00:00Z")
+                        .header("Authorization", aluno))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.itens").isEmpty());
+        http.perform(get(alunoDoPersonal + "/historico").param("pagina", "-1").header("Authorization", personal))
+                .andExpect(status().isBadRequest());
+        for (String path : List.of("/historico", "/exercicios", "/evolucao")) {
+            http.perform(get(alunoDoPersonal + path).header("Authorization", externo)).andExpect(status().isForbidden());
+            http.perform(get(alunoDoPersonal + path).header("Authorization", aluno)).andExpect(status().isForbidden());
+            http.perform(get(alunoDoPersonal + path).header("Authorization", admin)).andExpect(status().isOk());
+        }
+        // Uma prescrição de outro Personal e outra anterior ao vínculo ficam fora de todo o escopo.
+        jdbc.execute("""
+                INSERT INTO treinos (id,nome,aluno_id,personal_id,ativo,criado_em,atualizado_em) VALUES
+                    (901,'De outro Personal',2,4,true,now(),now()),
+                    (902,'Anterior ao vínculo',2,1,true,'2000-01-01','2000-01-01');
+                INSERT INTO execucoes_treino
+                    (id,treino_id,aluno_id,treino_nome_snapshot,iniciado_em,finalizado_em,status) VALUES
+                    (901,901,2,'Outro Personal',now()-interval '1 hour',now(),'CONCLUIDO'),
+                    (902,902,2,'Anterior ao vínculo',now()-interval '1 hour',now(),'CONCLUIDO')
+                """);
+        try {
+            http.perform(get(alunoDoPersonal + "/historico").param("treino", "901").header("Authorization", personal))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.itens").isEmpty());
+            for (int id : List.of(901, 902)) {
+                http.perform(get("/execucoes/" + id).header("Authorization", personal)).andExpect(status().isForbidden());
+                http.perform(get("/execucoes/" + id).header("Authorization", aluno)).andExpect(status().isOk());
+            }
+        } finally {
+            jdbc.execute("DELETE FROM execucoes_treino WHERE id IN (901,902); DELETE FROM treinos WHERE id IN (901,902)");
+        }
+    }
+
+    @Test
     void migraLegadoEImpedePerdaDeResultadosConcorrentes() throws Exception {
         String aluno = token("aluno@example.test");
         String outro = token("outro@example.test");
