@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -18,6 +19,8 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
@@ -66,10 +69,15 @@ class VersaoResultadosPostgresTest {
             }
             Flyway.configure().dataSource(url(), USER, "").target("3").load().migrate();
             sql.execute("""
+                    ALTER TABLE usuarios RENAME CONSTRAINT ukkfsp0s1tflm1cwlj8idhqsad0 TO usuarios_email_key;
                     INSERT INTO usuarios (nome,email,senha,tipo) VALUES
                         ('Personal','personal@example.test','teste','PERSONAL'),
                         ('Aluno','aluno@example.test','teste','ALUNO'),
-                        ('Outro','outro@example.test','teste','ALUNO');
+                        ('Outro','outro@example.test','teste','ALUNO'),
+                        ('Outra Personal','personal2@example.test','teste','PERSONAL'),
+                        ('Admin','admin@example.test','teste','ADMIN');
+                    INSERT INTO vinculos_personal_aluno (personal_id,aluno_id,criado_em)
+                        VALUES (1,2,now());
                     INSERT INTO exercicios (nome,ativo,criado_em,atualizado_em)
                         VALUES ('Supino',true,now(),now());
                     INSERT INTO treinos (nome,aluno_id,personal_id,ativo,criado_em,atualizado_em)
@@ -91,6 +99,94 @@ class VersaoResultadosPostgresTest {
         registry.add("spring.datasource.url", VersaoResultadosPostgresTest::url);
         registry.add("spring.datasource.username", () -> USER);
         registry.add("spring.datasource.password", () -> "");
+    }
+
+    @Test
+    void limitaConsultasEGravacoesAoPerfilETitularidade() throws Exception {
+        String aluno = token("aluno@example.test");
+        String outroAluno = token("outro@example.test");
+        String personal = token("personal@example.test");
+        String externo = token("personal2@example.test");
+        String admin = token("admin@example.test");
+
+        for (String caminho : List.of("/execucoes/1", "/treinos/1", "/treinos/1/exercicios")) {
+            for (String autorizado : List.of(aluno, personal, admin)) {
+                http.perform(get(caminho).header("Authorization", autorizado)).andExpect(status().isOk());
+            }
+            for (String proibido : List.of(outroAluno, externo)) {
+                http.perform(get(caminho).header("Authorization", proibido)).andExpect(status().isForbidden());
+            }
+        }
+        http.perform(get("/alunos/2/execucoes").header("Authorization", personal)).andExpect(status().isOk());
+        http.perform(get("/alunos/2/execucoes").header("Authorization", externo)).andExpect(status().isForbidden());
+        http.perform(get("/alunos/999999/execucoes").header("Authorization", externo)).andExpect(status().isForbidden());
+        http.perform(get("/alunos/999999/execucoes").header("Authorization", admin)).andExpect(status().isNotFound());
+        http.perform(get("/alunos/2/execucoes").header("Authorization", aluno)).andExpect(status().isForbidden());
+        http.perform(get("/alunos/2/execucoes")).andExpect(status().isUnauthorized());
+
+        assertEquals(403, salvar(personal, payload(0, 99)).getResponse().getStatus());
+        assertEquals(403, salvar(admin, payload(0, 99)).getResponse().getStatus());
+        http.perform(post("/personais/1/alunos/3").header("Authorization", aluno)).andExpect(status().isForbidden());
+        http.perform(post("/personais/1/alunos/3").header("Authorization", externo)).andExpect(status().isForbidden());
+        http.perform(post("/personais/999999/alunos/3").header("Authorization", externo)).andExpect(status().isForbidden());
+        http.perform(post("/exercicios").header("Authorization", aluno)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void cadastroConcorrenteDoMesmoEmailPreservaARestricaoDoBanco() throws Exception {
+        String admin = token("admin@example.test");
+        String cadastro = """
+                {"nome":"Nova Conta","email":"novo@example.test","senha":"senha-sintetica","tipo":"ALUNO"}
+                """;
+        var inicio = new CyclicBarrier(2);
+        Callable<Integer> cadastrar = () -> {
+            inicio.await(5, TimeUnit.SECONDS);
+            return http.perform(post("/usuarios").header("Authorization", admin)
+                            .contentType(MediaType.APPLICATION_JSON).content(cadastro))
+                    .andExpect(jsonPath("$.senha").doesNotExist())
+                    .andReturn().getResponse().getStatus();
+        };
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var primeira = pool.submit(cadastrar);
+            var segunda = pool.submit(cadastrar);
+            assertEquals(List.of(201, 409), List.of(primeira.get(10, TimeUnit.SECONDS),
+                    segunda.get(10, TimeUnit.SECONDS)).stream().sorted().toList());
+        }
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT count(*) FROM usuarios WHERE email = 'novo@example.test'", Integer.class));
+    }
+
+    @Test
+    void separaConflitoDeEmailDeOutrasViolacoesDeIntegridade() throws Exception {
+        String admin = token("admin@example.test");
+        String modelo = """
+                {"nome":"%s","email":"%s","senha":"senha-sintetica","tipo":"ALUNO"}
+                """;
+        jdbc.execute("""
+                ALTER TABLE usuarios
+                ADD CONSTRAINT teste_nome_unico UNIQUE (nome),
+                ADD CONSTRAINT teste_nome_reservado CHECK (nome <> 'Reservado')
+                """);
+        try {
+            http.perform(post("/usuarios").header("Authorization", admin)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(modelo.formatted("Nome diferente", "admin@example.test")))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.erro").value("E-mail já cadastrado"));
+
+            for (String nome : List.of("Admin", "Reservado")) {
+                http.perform(post("/usuarios").header("Authorization", admin)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(modelo.formatted(nome, "email-livre@example.test")))
+                        .andExpect(status().isInternalServerError())
+                        .andExpect(jsonPath("$.erro").value("Não foi possível cadastrar o usuário"))
+                        .andExpect(jsonPath("$.senha").doesNotExist());
+            }
+            assertEquals(0, jdbc.queryForObject(
+                    "SELECT count(*) FROM usuarios WHERE email = 'email-livre@example.test'", Integer.class));
+        } finally {
+            jdbc.execute("ALTER TABLE usuarios DROP CONSTRAINT teste_nome_unico, DROP CONSTRAINT teste_nome_reservado");
+        }
     }
 
     @Test
