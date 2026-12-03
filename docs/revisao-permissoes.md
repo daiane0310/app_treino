@@ -1,5 +1,7 @@
 # Permissões e decisões para o Kady
 
+> Registro da revisão P0. As regras vigentes de criação de vínculos e alteração do catálogo estão no [guia da área administrativa](area-administrativa.md).
+
 | Recurso | ADMIN | PERSONAL | ALUNO |
 | --- | --- | --- | --- |
 | Cadastro de contas | Cria os perfis existentes | Acesso negado | Acesso negado |

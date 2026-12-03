@@ -65,7 +65,7 @@ export default function AdminExercicios() {
       }} />}
     <section className={s.panel} aria-label="Exercícios cadastrados">
       <Busca label="Nome ou descrição" onBuscar={texto => { setBusca(texto); setPagina(0) }} filhos={
-        <label>Status<select value={ativo} onChange={e => { setAtivo(e.target.value); setPagina(0) }}>
+        <label>Status<select aria-label="Status" value={ativo} onChange={e => { setAtivo(e.target.value); setPagina(0) }}>
           <option value="">Todos os status</option><option value="true">Ativos</option><option value="false">Inativos</option>
         </select></label>
       } />

@@ -23,7 +23,7 @@ export function AdminUsuarios() {
       acao={<Link className={s.primary} to="novo">Cadastrar usuário</Link>} />
     <section className={s.panel} aria-label="Listagem de usuários">
       <Busca label="Nome ou e-mail" onBuscar={texto => { setBusca(texto); setPagina(0) }} filhos={
-        <label>Perfil<select value={tipo} onChange={e => { setTipo(e.target.value); setPagina(0) }}>
+        <label>Perfil<select aria-label="Perfil" value={tipo} onChange={e => { setTipo(e.target.value); setPagina(0) }}>
           <option value="">Todos os perfis</option>
           {Object.entries(nomePerfil).map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
         </select></label>
@@ -94,15 +94,21 @@ export function AdminUsuarioNovo() {
     </section> : <form className={s.form} onSubmit={enviar}>
       {erro && <p className={s.error} role="alert">{erro.mensagem}</p>}
       <fieldset disabled={salvando}>
-        <label>Nome<input name="nome" autoComplete="off" required maxLength={255} />{erro?.campos.nome && <small>{erro.campos.nome}</small>}</label>
-        <label>E-mail<input type="email" autoComplete="off" name="email" required maxLength={255} />{erro?.campos.email && <small>{erro.campos.email}</small>}</label>
+        <CampoUsuario nome="nome" label="Nome" erro={erro?.campos.nome} />
+        <CampoUsuario nome="email" label="E-mail" tipo="email" erro={erro?.campos.email} />
         <div className={s.formGrid}>
-          <label>Senha<input type="password" name="senha" autoComplete="new-password" required />{erro?.campos.senha && <small>{erro.campos.senha}</small>}</label>
-          <label>Confirmar senha<input type="password" name="confirmacao" autoComplete="new-password" required />{erro?.campos.confirmacao && <small>{erro.campos.confirmacao}</small>}</label>
+          <CampoUsuario nome="senha" label="Senha" tipo="password" erro={erro?.campos.senha} />
+          <CampoUsuario nome="confirmacao" label="Confirmar senha" tipo="password" erro={erro?.campos.confirmacao} />
         </div>
-        <label>Perfil<select value={tipo} onChange={e => setTipo(e.target.value === 'PERSONAL' ? 'PERSONAL' : 'ALUNO')}>
-          <option value="ALUNO">Aluno</option><option value="PERSONAL">Personal</option>
-        </select>{erro?.campos.tipo && <small>{erro.campos.tipo}</small>}</label>
+        <div className={s.field}>
+          <label htmlFor="cadastro-perfil">Perfil</label>
+          <select id="cadastro-perfil" value={tipo} aria-invalid={!!erro?.campos.tipo}
+            aria-describedby={erro?.campos.tipo ? 'cadastro-perfil-erro' : undefined}
+            onChange={e => setTipo(e.target.value === 'PERSONAL' ? 'PERSONAL' : 'ALUNO')}>
+            <option value="ALUNO">Aluno</option><option value="PERSONAL">Personal</option>
+          </select>
+          {erro?.campos.tipo && <small id="cadastro-perfil-erro">{erro.campos.tipo}</small>}
+        </div>
       </fieldset>
       <div className={s.actions}>
         <button className={s.primary} disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar usuário'}</button>
@@ -110,4 +116,18 @@ export function AdminUsuarioNovo() {
       </div>
     </form>}
   </>
+}
+
+
+function CampoUsuario({ nome, label, tipo = 'text', erro }: {
+  nome: string; label: string; tipo?: 'text' | 'email' | 'password'; erro?: string
+}) {
+  const id = `cadastro-${nome}`
+  return <div className={s.field}>
+    <label htmlFor={id}>{label}</label>
+    <input id={id} name={nome} type={tipo} autoComplete={tipo === 'password' ? 'new-password' : 'off'}
+      required maxLength={tipo === 'password' ? undefined : 255} aria-invalid={!!erro}
+      aria-describedby={erro ? `${id}-erro` : undefined} />
+    {erro && <small id={`${id}-erro`}>{erro}</small>}
+  </div>
 }
