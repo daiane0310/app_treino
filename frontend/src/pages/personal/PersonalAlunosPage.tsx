@@ -82,10 +82,6 @@ function PersonalAlunosPage() {
       )}
 
       {!isLoading && !errorMessage && alunos.length > 0 && filtrados.length === 0 && (
-        <EmptyState title="Nenhum aluno encontrado" description="Confira o nome pesquisado." />
-      )}
-
-      {!isLoading && !errorMessage && alunos.length > 0 && filtrados.length === 0 && (
         <EmptyState title="Nenhum aluno encontrado" description="Confira o nome e tente outra pesquisa." />
       )}
 
