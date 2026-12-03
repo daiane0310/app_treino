@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+docker_cmd=(docker)
+if [[ -n ${KADY_TEST_DOCKER_HOST:-} ]]; then
+  docker_cmd+=(--host "$KADY_TEST_DOCKER_HOST")
+fi
+
+# O teste Java confere o endereço e a porta do próprio servidor PostgreSQL.
+port=$(python3 - <<'PYTHON'
+import socket
+with socket.socket() as listener:
+    listener.bind(("127.0.0.1", 0))
+    print(listener.getsockname()[1])
+PYTHON
+)
+postgres=$("${docker_cmd[@]}" run --detach \
+  --network host \
+  --env POSTGRES_USER=versao_test \
+  --env POSTGRES_DB=app_treino_versao_teste \
+  --env POSTGRES_HOST_AUTH_METHOD=trust \
+  postgres:17 -c listen_addresses=127.0.0.1 -p "$port")
+trap '"${docker_cmd[@]}" rm -f "$postgres" >/dev/null' EXIT
+
+for ((attempt = 0; attempt < 60; attempt++)); do
+  if "${docker_cmd[@]}" exec "$postgres" pg_isready -h 127.0.0.1 -p "$port" -U versao_test -d app_treino_versao_teste >/dev/null; then
+    break
+  fi
+  sleep 1
+done
+"${docker_cmd[@]}" exec "$postgres" pg_isready -h 127.0.0.1 -p "$port" -U versao_test -d app_treino_versao_teste
+APP_TREINO_TEST_PG_PORT="$port" mvn -B "$@" clean verify
+
+# Um segundo banco vazio verifica a inicialização V1–V4 e a API pela rede.
+"${docker_cmd[@]}" exec "$postgres" createdb -p "$port" -U versao_test app_treino_http_teste
+log=$(mktemp)
+backend_pid=
+cleanup() {
+  if [[ -n $backend_pid ]]; then
+    kill "$backend_pid" 2>/dev/null || true
+    wait "$backend_pid" 2>/dev/null || true
+  fi
+  rm -f "$log"
+  "${docker_cmd[@]}" rm -f "$postgres" >/dev/null
+}
+trap cleanup EXIT
+
+env -i PATH="$PATH" \
+  DB_URL="jdbc:postgresql://127.0.0.1:$port/app_treino_http_teste?sslmode=disable" \
+  DB_USERNAME=versao_test DB_PASSWORD='' JWT_SECRET="$(openssl rand -base64 48)" \
+  APP_CORS_ALLOWED_ORIGINS=http://127.0.0.1 \
+  java -jar target/app-treino-0.0.1-SNAPSHOT.jar --server.address=127.0.0.1 --server.port=0 \
+  >"$log" 2>&1 &
+backend_pid=$!
+
+backend_port=
+for ((attempt = 0; attempt < 60; attempt++)); do
+  backend_port=$(sed -nE 's/.*Tomcat started on port ([0-9]+).*/\1/p' "$log")
+  if [[ $backend_port =~ ^[0-9]+$ ]] && curl --silent --fail --max-time 1 "http://127.0.0.1:$backend_port/" >/dev/null; then
+    break
+  fi
+  if ! kill -0 "$backend_pid" 2>/dev/null; then
+    break
+  fi
+  sleep 1
+done
+if [[ ! $backend_port =~ ^[0-9]+$ ]] || ! curl --silent --fail --max-time 2 "http://127.0.0.1:$backend_port/" >/dev/null; then
+  echo 'A API local não ficou disponível após iniciar o JAR.' >&2
+  exit 1
+fi
+
+"${docker_cmd[@]}" exec -i "$postgres" psql -p "$port" -X -v ON_ERROR_STOP=1 -U versao_test -d app_treino_http_teste <<'SQL'
+CREATE EXTENSION pgcrypto;
+INSERT INTO usuarios (nome, email, senha, tipo)
+VALUES ('Admin CI', 'admin@example.test', crypt('senha-ficticia-ci', gen_salt('bf')), 'ADMIN');
+SQL
+python3 scripts/test-api.py "$backend_port"
