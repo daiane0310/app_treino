@@ -38,6 +38,8 @@ public class VinculoPersonalAlunoService {
         Usuario solicitante = usuarioRepository.findByEmail(authentication.getName())
                 .orElseThrow(() -> new NoSuchElementException("Usuário autenticado não encontrado"));
 
+        validarPermissao(solicitante, personalId);
+
         Usuario personal = usuarioRepository.findById(personalId)
                 .orElseThrow(() -> new NoSuchElementException("Personal não encontrado"));
         Usuario aluno = usuarioRepository.findById(alunoId)
@@ -54,8 +56,6 @@ public class VinculoPersonalAlunoService {
         if (aluno.getTipo() != TipoUsuario.ALUNO) {
             throw new IllegalArgumentException("O usuário informado como aluno deve ter tipo ALUNO");
         }
-
-        validarPermissao(solicitante, personal);
 
         if (vinculoRepository.existsByAlunoId(alunoId)) {
             throw new IllegalStateException("Aluno já possui vínculo com um personal");
@@ -85,13 +85,13 @@ public class VinculoPersonalAlunoService {
                 .toList();
     }
 
-    private void validarPermissao(Usuario solicitante, Usuario personal) {
+    private void validarPermissao(Usuario solicitante, Long personalId) {
         if (solicitante.getTipo() == TipoUsuario.ADMIN) {
             return;
         }
 
         if (solicitante.getTipo() != TipoUsuario.PERSONAL
-                || !solicitante.getId().equals(personal.getId())) {
+                || !solicitante.getId().equals(personalId)) {
             throw new AccessDeniedException(
                     "PERSONAL só pode criar vínculo usando seu próprio usuário"
             );

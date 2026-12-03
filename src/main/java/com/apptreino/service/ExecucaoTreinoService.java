@@ -194,23 +194,16 @@ public class ExecucaoTreinoService {
             Authentication authentication
     ) {
         Usuario solicitante = buscarUsuarioAutenticado(authentication);
-        Usuario aluno = usuarioRepository.findById(alunoId)
-                .orElseThrow(() -> new NoSuchElementException("Aluno não encontrado"));
-
-        if (aluno.getTipo() != TipoUsuario.ALUNO) {
-            throw new IllegalArgumentException("Usuário informado não é aluno");
+        if (solicitante.getTipo() != TipoUsuario.ADMIN
+                && (solicitante.getTipo() != TipoUsuario.PERSONAL
+                    || !vinculoRepository.existsByPersonalIdAndAlunoId(solicitante.getId(), alunoId))) {
+            throw new AccessDeniedException("Personal não possui vínculo com o aluno informado");
         }
 
-        if (solicitante.getTipo() != TipoUsuario.ADMIN) {
-            if (solicitante.getTipo() != TipoUsuario.PERSONAL
-                    || !vinculoRepository.existsByPersonalIdAndAlunoId(
-                            solicitante.getId(),
-                            alunoId
-                    )) {
-                throw new AccessDeniedException(
-                        "Personal não possui vínculo com o aluno informado"
-                );
-            }
+        Usuario aluno = usuarioRepository.findById(alunoId)
+                .orElseThrow(() -> new NoSuchElementException("Aluno não encontrado"));
+        if (aluno.getTipo() != TipoUsuario.ALUNO) {
+            throw new IllegalArgumentException("Usuário informado não é aluno");
         }
 
         return buscarHistoricoDoAluno(alunoId);
