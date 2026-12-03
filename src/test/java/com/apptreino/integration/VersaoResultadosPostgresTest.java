@@ -69,6 +69,7 @@ class VersaoResultadosPostgresTest {
             }
             Flyway.configure().dataSource(url(), USER, "").target("3").load().migrate();
             sql.execute("""
+                    ALTER TABLE usuarios RENAME CONSTRAINT ukkfsp0s1tflm1cwlj8idhqsad0 TO usuarios_email_key;
                     INSERT INTO usuarios (nome,email,senha,tipo) VALUES
                         ('Personal','personal@example.test','teste','PERSONAL'),
                         ('Aluno','aluno@example.test','teste','ALUNO'),
@@ -153,6 +154,39 @@ class VersaoResultadosPostgresTest {
         }
         assertEquals(1, jdbc.queryForObject(
                 "SELECT count(*) FROM usuarios WHERE email = 'novo@example.test'", Integer.class));
+    }
+
+    @Test
+    void separaConflitoDeEmailDeOutrasViolacoesDeIntegridade() throws Exception {
+        String admin = token("admin@example.test");
+        String modelo = """
+                {"nome":"%s","email":"%s","senha":"senha-sintetica","tipo":"ALUNO"}
+                """;
+        jdbc.execute("""
+                ALTER TABLE usuarios
+                ADD CONSTRAINT teste_nome_unico UNIQUE (nome),
+                ADD CONSTRAINT teste_nome_reservado CHECK (nome <> 'Reservado')
+                """);
+        try {
+            http.perform(post("/usuarios").header("Authorization", admin)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(modelo.formatted("Nome diferente", "admin@example.test")))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.erro").value("E-mail já cadastrado"));
+
+            for (String nome : List.of("Admin", "Reservado")) {
+                http.perform(post("/usuarios").header("Authorization", admin)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(modelo.formatted(nome, "email-livre@example.test")))
+                        .andExpect(status().isInternalServerError())
+                        .andExpect(jsonPath("$.erro").value("Não foi possível cadastrar o usuário"))
+                        .andExpect(jsonPath("$.senha").doesNotExist());
+            }
+            assertEquals(0, jdbc.queryForObject(
+                    "SELECT count(*) FROM usuarios WHERE email = 'email-livre@example.test'", Integer.class));
+        } finally {
+            jdbc.execute("ALTER TABLE usuarios DROP CONSTRAINT teste_nome_unico, DROP CONSTRAINT teste_nome_reservado");
+        }
     }
 
     @Test

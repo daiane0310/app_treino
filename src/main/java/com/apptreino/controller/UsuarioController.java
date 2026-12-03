@@ -3,10 +3,10 @@ package com.apptreino.controller;
 import com.apptreino.dto.CadastroUsuarioRequest;
 import com.apptreino.dto.UsuarioMeResponse;
 import com.apptreino.model.TipoUsuario;
-import com.apptreino.model.Usuario;
-import com.apptreino.repository.UsuarioRepository;
+import com.apptreino.repository.CadastroUsuarioRepository;
 import com.apptreino.service.UsuarioService;
-import org.hibernate.exception.ConstraintViolationException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -31,18 +31,18 @@ import java.util.regex.Pattern;
 public class UsuarioController {
 
     private static final Pattern EMAIL = Pattern.compile("[^@\\s]+@[^@\\s.]+(?:\\.[^@\\s.]+)+");
-    private static final String EMAIL_CONSTRAINT = "ukkfsp0s1tflm1cwlj8idhqsad0";
+    private static final Logger LOGGER = LoggerFactory.getLogger(UsuarioController.class);
 
-    private final UsuarioRepository usuarioRepository;
+    private final CadastroUsuarioRepository cadastroRepository;
     private final BCryptPasswordEncoder passwordEncoder;
     private final UsuarioService usuarioService;
 
     public UsuarioController(
-            UsuarioRepository usuarioRepository,
+            CadastroUsuarioRepository cadastroRepository,
             BCryptPasswordEncoder passwordEncoder,
             UsuarioService usuarioService
     ) {
-        this.usuarioRepository = usuarioRepository;
+        this.cadastroRepository = cadastroRepository;
         this.passwordEncoder = passwordEncoder;
         this.usuarioService = usuarioService;
     }
@@ -76,23 +76,20 @@ public class UsuarioController {
         if (!campos.isEmpty()) {
             return cadastroInvalido(campos);
         }
-        if (usuarioRepository.existsByEmail(request.email())) {
+        var id = cadastroRepository.inserir(request.nome(), request.email(),
+                passwordEncoder.encode(request.senha()), tipo);
+        if (id.isEmpty()) {
             return emailDuplicado();
         }
+        return ResponseEntity.status(HttpStatus.CREATED).body(
+                new UsuarioMeResponse(id.get(), request.nome(), request.email(), tipo));
+    }
 
-        Usuario novoUsuario = new Usuario(null, request.nome(), request.email(),
-                passwordEncoder.encode(request.senha()), tipo);
-        try {
-            Usuario criado = usuarioRepository.saveAndFlush(novoUsuario);
-            return ResponseEntity.status(HttpStatus.CREATED).body(new UsuarioMeResponse(
-                    criado.getId(), criado.getNome(), criado.getEmail(), criado.getTipo()));
-        } catch (DataIntegrityViolationException exception) {
-            if (exception.getCause() instanceof ConstraintViolationException constraint
-                    && EMAIL_CONSTRAINT.equals(constraint.getConstraintName())) {
-                return emailDuplicado();
-            }
-            throw exception;
-        }
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, String>> tratarFalhaDeIntegridade() {
+        LOGGER.error("Falha de integridade ao persistir cadastro de usuário");
+        return ResponseEntity.internalServerError()
+                .body(Map.of("erro", "Não foi possível cadastrar o usuário"));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
