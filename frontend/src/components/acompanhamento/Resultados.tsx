@@ -48,10 +48,12 @@ export function ResultadosDaSessao({ execucao }: { execucao: ExecucaoTreinoDetal
   </section>
 }
 
-export function DetalheResultado({ id, voltar }: { id: number; voltar: string }) {
+export function DetalheResultado({ id, voltar, textoVoltar = 'Voltar ao histórico' }: {
+  id: number; voltar: string; textoVoltar?: string
+}) {
   const consulta = useConsulta<ExecucaoTreinoDetalheResponse>(`/execucoes/${id}`)
   return <main className={s.page}>
-    <Link to={voltar}>Voltar ao histórico</Link>
+    <Link to={voltar}>{textoVoltar}</Link>
     <Consulta estado={consulta}>{execucao => <>
       <header className={s.card}><h1>{execucao.treinoNome}</h1>
         <p>{statusExecucao[execucao.status]} · {dataBrasil(execucao.iniciadoEm)}</p>

@@ -24,5 +24,5 @@ export function PersonalAcompanhamento({ evolucao = false }: { evolucao?: boolea
 export function PersonalResultado() {
   const id = idValido(useParams().execucaoId)
   return id === null ? <ErrorState message="Sessão inválida." /> :
-    <DetalheResultado id={id} voltar="/personal/alunos" />
+    <DetalheResultado id={id} voltar="/personal/alunos" textoVoltar="Voltar aos alunos" />
 }

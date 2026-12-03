@@ -85,6 +85,10 @@ function PersonalAlunosPage() {
         <EmptyState title="Nenhum aluno encontrado" description="Confira o nome pesquisado." />
       )}
 
+      {!isLoading && !errorMessage && alunos.length > 0 && filtrados.length === 0 && (
+        <EmptyState title="Nenhum aluno encontrado" description="Confira o nome e tente outra pesquisa." />
+      )}
+
       {!isLoading && !errorMessage && filtrados.length > 0 && (
         <ul className={styles.grid} aria-label="Alunos vinculados">
           {filtrados.map((aluno) => (
