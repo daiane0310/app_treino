@@ -6,6 +6,7 @@ import com.apptreino.dto.ExercicioUpdateRequest;
 import com.apptreino.service.ExercicioService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -38,9 +39,9 @@ public class ExercicioController {
 
     @PostMapping
     public ResponseEntity<ExercicioResponse> criarExercicio(
-            @RequestBody ExercicioCreateRequest request
+            @RequestBody ExercicioCreateRequest request, Authentication authentication
     ) {
-        ExercicioResponse exercicio = exercicioService.criarExercicio(request);
+        ExercicioResponse exercicio = exercicioService.criarExercicio(request, authentication);
         return ResponseEntity.status(HttpStatus.CREATED).body(exercicio);
     }
 
@@ -53,6 +54,11 @@ public class ExercicioController {
         return ResponseEntity.ok(
                 exercicioService.atualizarExercicio(exercicioId, request, authentication)
         );
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Map<String, String>> tratarCorpoInvalido() {
+        return respostaErro(HttpStatus.BAD_REQUEST, "Envie os dados do exercício em JSON válido");
     }
 
     @ExceptionHandler(NoSuchElementException.class)

@@ -2,8 +2,13 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import PageLoader from '../components/feedback/PageLoader'
 import { useAuth } from '../hooks/useAuth'
 import PersonalLayout from '../layouts/PersonalLayout'
-import AdminPlaceholderPage from '../pages/AdminPlaceholderPage'
+import AdminLayout from '../pages/admin/AdminLayout'
+import AdminInicio from '../pages/admin/AdminInicio'
+import { AdminUsuarios, AdminUsuarioDetalhe, AdminUsuarioNovo } from '../pages/admin/AdminUsuarios'
+import AdminVinculos from '../pages/admin/AdminVinculos'
+import AdminExercicios from '../pages/admin/AdminExercicios'
 import AlunoLayout from '../layouts/AlunoLayout'
+import { AlunoInicio, AlunoHistorico, AlunoEvolucao, AlunoResultado } from '../pages/aluno/AlunoAcompanhamento'
 import AlunoTreinosPage from '../pages/aluno/AlunoTreinosPage'
 import AlunoTreinoPage from '../pages/aluno/AlunoTreinoPage'
 import AlunoExecucaoPage from '../pages/aluno/AlunoExecucaoPage'
@@ -13,6 +18,7 @@ import NotFoundPage from '../pages/errors/NotFoundPage'
 import PersonalAlunoPage from '../pages/personal/PersonalAlunoPage'
 import PersonalAlunosPage from '../pages/personal/PersonalAlunosPage'
 import PersonalHomePage from '../pages/personal/PersonalHomePage'
+import { PersonalAcompanhamento, PersonalResultado } from '../pages/personal/PersonalAcompanhamento'
 import PersonalTreinoPage from '../pages/personal/PersonalTreinoPage'
 import ProtectedRoute from './ProtectedRoute'
 import PublicOnlyRoute from './PublicOnlyRoute'
@@ -51,6 +57,9 @@ function AppRoutes() {
               path="alunos/:alunoId"
               element={<PersonalAlunoPage />}
             />
+            <Route path="alunos/:alunoId/historico" element={<PersonalAcompanhamento />} />
+            <Route path="alunos/:alunoId/evolucao" element={<PersonalAcompanhamento evolucao />} />
+            <Route path="resultados/:execucaoId" element={<PersonalResultado />} />
             <Route
               path="alunos/:alunoId/treinos/:treinoId"
               element={<PersonalTreinoPage />}
@@ -59,13 +68,24 @@ function AppRoutes() {
         </Route>
         <Route element={<RoleRoute roles={['ALUNO']} />}>
           <Route path="/aluno" element={<AlunoLayout />}>
-            <Route index element={<AlunoTreinosPage />} />
+            <Route index element={<AlunoInicio />} />
+            <Route path="treinos" element={<AlunoTreinosPage />} />
+            <Route path="historico" element={<AlunoHistorico />} />
+            <Route path="historico/:execucaoId" element={<AlunoResultado />} />
+            <Route path="evolucao" element={<AlunoEvolucao />} />
             <Route path="treinos/:treinoId" element={<AlunoTreinoPage />} />
             <Route path="execucoes/:execucaoId" element={<AlunoExecucaoPage />} />
           </Route>
         </Route>
         <Route element={<RoleRoute roles={['ADMIN']} />}>
-          <Route path="/admin" element={<AdminPlaceholderPage />} />
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route index element={<AdminInicio />} />
+            <Route path="usuarios" element={<AdminUsuarios />} />
+            <Route path="usuarios/novo" element={<AdminUsuarioNovo />} />
+            <Route path="usuarios/:id" element={<AdminUsuarioDetalhe />} />
+            <Route path="vinculos" element={<AdminVinculos />} />
+            <Route path="exercicios" element={<AdminExercicios />} />
+          </Route>
         </Route>
       </Route>
 

@@ -5,7 +5,9 @@ import PageLoader from '../../components/feedback/PageLoader'
 import { getExecucao } from '../../services/execucaoTreinoService'
 import type { ExecucaoTreinoDetalheResponse } from '../../types/execucaoTreino'
 import { alunoError, parseAlunoResourceId } from './alunoUtils'
-import PrescricaoList from './PrescricaoList'
+import { ResultadosDaSessao } from '../../components/acompanhamento/Resultados'
+import ConfirmarFinalizacao from './ConfirmarFinalizacao'
+import ExecucaoSeriesForm from './ExecucaoSeriesForm'
 import styles from './Aluno.module.css'
 
 export default function AlunoExecucaoPage() {
@@ -14,6 +16,7 @@ export default function AlunoExecucaoPage() {
   const [data, setData] = useState<ExecucaoTreinoDetalheResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [reload, setReload] = useState(0)
+  const [conclusao, setConclusao] = useState<number>()
   useEffect(() => {
     let active = true
     setData(null)
@@ -32,10 +35,20 @@ export default function AlunoExecucaoPage() {
       <p className={styles.eyebrow}>Sessão de treino</p><h1>{data.treinoNome}</h1>
       <span className={styles.active}>{labels[data.status]}</span>
       <p>Início: <time dateTime={data.iniciadoEm}>{new Date(data.iniciadoEm).toLocaleString('pt-BR')}</time></p>
-      <p>Esta tela exibe a prescrição preservada no início da sessão. O registro de séries e a finalização estarão disponíveis em uma próxima etapa.</p>
+      {data.status === 'EM_ANDAMENTO'
+        ? <p>Consulte a prescrição e salve o que realizou em cada exercício.</p>
+        : <Link to="/aluno/historico">Abrir histórico</Link>}
+      {conclusao === id && data.status === 'CONCLUIDO' && <p role="status">Treino concluído com sucesso.</p>}
     </header>
+    {data.status !== 'EM_ANDAMENTO' ? <ResultadosDaSessao execucao={data} /> :
     <section aria-labelledby="session-exercises"><h2 id="session-exercises">Exercícios da sessão</h2>
-      <PrescricaoList itens={data.exercicios.map(item => ({ ...item, exercicioNome: item.exercicioNomeSnapshot, ordem: item.ordemPlanejada, observacoes: item.observacoesPrescricao }))} />
-    </section>
+      {!data.exercicios.length && <p>Nenhum exercício nesta sessão.</p>}
+      <div className={styles.list}>{[...data.exercicios].sort((a, b) => a.ordemPlanejada - b.ordemPlanejada).map(item => <ExecucaoSeriesForm key={`${data.id}-${item.id}`} item={item} execucaoId={data.id} editable={data.status === 'EM_ANDAMENTO'} />)}</div>
+      <ConfirmarFinalizacao key={data.id} id={data.id} concluido={sessao => {
+        if (sessao.status === 'CONCLUIDO') setConclusao(sessao.id)
+        setData(atual => atual?.id === sessao.id ? { ...atual, ...sessao } : atual)
+        setReload(v => v + 1)
+      }} />
+    </section>}
   </main>
 }

@@ -1,0 +1,67 @@
+import { isAxiosError } from 'axios'
+import type { TipoUsuario } from '../types/auth'
+import { api } from './api'
+
+export interface Pagina<T> {
+  itens: T[]
+  pagina: number
+  totalPaginas: number
+  totalItens: number
+}
+
+export interface Resumo {
+  alunos: number
+  personais: number
+  vinculos: number
+}
+
+export interface Vinculo {
+  id: number
+  personalId: number
+  personalNome: string
+  alunoId: number
+  alunoNome: string
+  criadoEm: string
+}
+
+export interface Exercicio {
+  id: number
+  nome: string
+  descricao: string | null
+  ativo: boolean
+}
+
+export async function consultarAdmin<T>(url: string, signal: AbortSignal) {
+  return (await api.get<T>(url, { signal })).data
+}
+
+export async function cadastrarUsuario(dados: {
+  nome: string
+  email: string
+  senha: string
+  tipo: Exclude<TipoUsuario, 'ADMIN'>
+}) {
+  await api.post('/usuarios', dados)
+}
+
+export async function criarVinculo(personal: number, aluno: number) {
+  await api.post(`/personais/${personal}/alunos/${aluno}`)
+}
+
+export async function salvarExercicio(dados: Omit<Exercicio, 'id'>, id?: number) {
+  if (id === undefined) await api.post('/exercicios', dados)
+  else await api.put(`/exercicios/${id}`, dados)
+}
+
+export function erroAdmin(erro: unknown) {
+  if (!isAxiosError<{ erro?: string; campos?: Record<string, string> }>(erro)) {
+    return { mensagem: 'Não foi possível concluir a operação.', campos: {} }
+  }
+  if (!erro.response) {
+    return { mensagem: 'Sem conexão com o servidor. Tente novamente.', campos: {} }
+  }
+  return {
+    mensagem: erro.response.data?.erro || 'Não foi possível concluir a operação.',
+    campos: erro.response.data?.campos ?? {},
+  }
+}

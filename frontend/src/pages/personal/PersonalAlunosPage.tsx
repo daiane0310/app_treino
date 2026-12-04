@@ -8,6 +8,7 @@ import { getErrorMessage } from '../../utils/getErrorMessage'
 import styles from './PersonalAlunosPage.module.css'
 
 function PersonalAlunosPage() {
+  const [busca, setBusca] = useState('')
   const [alunos, setAlunos] = useState<AlunoResumoResponse[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -43,6 +44,9 @@ function PersonalAlunosPage() {
     }
   }, [reloadKey])
 
+  const filtrados = alunos.filter(aluno => aluno.nome.toLocaleLowerCase('pt-BR')
+    .includes(busca.trim().toLocaleLowerCase('pt-BR')))
+
   return (
     <section className={styles.page}>
       <header className={styles.header}>
@@ -72,8 +76,18 @@ function PersonalAlunosPage() {
       )}
 
       {!isLoading && !errorMessage && alunos.length > 0 && (
+        <label className={styles.search}>Buscar aluno por nome
+          <input type="search" value={busca} onChange={e => setBusca(e.target.value)} />
+        </label>
+      )}
+
+      {!isLoading && !errorMessage && alunos.length > 0 && filtrados.length === 0 && (
+        <EmptyState title="Nenhum aluno encontrado" description="Confira o nome e tente outra pesquisa." />
+      )}
+
+      {!isLoading && !errorMessage && filtrados.length > 0 && (
         <ul className={styles.grid} aria-label="Alunos vinculados">
-          {alunos.map((aluno) => (
+          {filtrados.map((aluno) => (
             <li key={aluno.id} className={styles.card}>
               <span className={styles.avatar} aria-hidden="true">
                 {aluno.nome.trim().charAt(0).toUpperCase()}
