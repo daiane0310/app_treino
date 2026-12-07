@@ -12,6 +12,9 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
 import java.time.LocalDateTime;
+import java.time.DayOfWeek;
+import java.util.Arrays;
+import java.util.List;
 
 @Entity
 @Table(name = "treinos")
@@ -37,6 +40,9 @@ public class Treino {
 
     @Column(nullable = false)
     private boolean ativo;
+
+    @Column(name = "dias_semana", nullable = false)
+    private int diasSemana;
 
     @Column(name = "criado_em", nullable = false, updatable = false)
     private LocalDateTime criadoEm;
@@ -103,5 +109,21 @@ public class Treino {
 
     public LocalDateTime getAtualizadoEm() {
         return atualizadoEm;
+    }
+    public List<DayOfWeek> getDiasSemana() {
+        return Arrays.stream(DayOfWeek.values())
+                .filter(dia -> (diasSemana & (1 << (dia.getValue() - 1))) != 0)
+                .toList();
+    }
+
+    public void programarSemana(List<DayOfWeek> dias) {
+        int mascara = 0;
+        for (DayOfWeek dia : dias) {
+            if (dia == null) {
+                throw new IllegalArgumentException("Informe dias da semana válidos");
+            }
+            mascara |= 1 << (dia.getValue() - 1);
+        }
+        this.diasSemana = mascara;
     }
 }

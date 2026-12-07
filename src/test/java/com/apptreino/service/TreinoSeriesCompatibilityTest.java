@@ -20,7 +20,7 @@ class TreinoSeriesCompatibilityTest {
         var aluno = new Usuario(1L, "Aluno", "aluno@example.test", "", TipoUsuario.ALUNO);
         when(auth.getName()).thenReturn(aluno.getEmail());
         when(usuarios.findByEmail(aluno.getEmail())).thenReturn(Optional.of(aluno));
-        new TreinoService(treinos, usuarios, vinculos).listarTreinosDoAlunoAutenticado(auth);
+        new TreinoService(treinos, usuarios, vinculos, mock(org.springframework.jdbc.core.JdbcTemplate.class)).listarTreinosDoAlunoAutenticado(auth);
         verify(treinos).findAllByAlunoIdAndAtivoTrue(1L);
         verify(treinos, never()).findAllByAlunoId(anyLong());
     }

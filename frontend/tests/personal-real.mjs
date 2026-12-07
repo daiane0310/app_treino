@@ -29,6 +29,11 @@ await comApp(process.argv[2], 'personal-screenshots', async ({ api, abrir, captu
     ['alunos', '/personal/alunos', def.alunos],
     ['aluno', artigo, def.aluno],
     ['prescricao', viewTreino, def.treino],
+    ['programacao', viewTreino, async p => {
+      await p.getByRole('button', { name: 'Editar treino', exact: true }).click()
+      assert(await p.getByRole('checkbox', { name: 'Segunda-feira' }).isChecked())
+      assert(await p.getByRole('checkbox', { name: 'Sexta-feira' }).isChecked())
+    }],
     ['series', viewTreino, def.series],
     ['historico', `${artigo}/historico`, def.historico],
     ['evolucao', `${artigo}/evolucao`, def.evolucao],
