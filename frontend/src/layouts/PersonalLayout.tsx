@@ -32,7 +32,7 @@ function PersonalLayout() {
       <aside className={styles.sidebar}>
         <NavLink className={styles.brand} to="/personal" aria-label="Kady — início">
           <span className={styles.brandMark} aria-hidden="true">
-            AT
+            K
           </span>
           <span>Kady</span>
         </NavLink>
@@ -63,7 +63,7 @@ function PersonalLayout() {
       <header className={styles.mobileHeader}>
         <NavLink className={styles.mobileBrand} to="/personal">
           <span className={styles.brandMark} aria-hidden="true">
-            AT
+            K
           </span>
           <span>Kady</span>
         </NavLink>
