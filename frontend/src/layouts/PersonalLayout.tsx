@@ -30,11 +30,11 @@ function PersonalLayout() {
   return (
     <div className={styles.shell}>
       <aside className={styles.sidebar}>
-        <NavLink className={styles.brand} to="/personal" aria-label="App Treino — início">
+        <NavLink className={styles.brand} to="/personal" aria-label="Kady — início">
           <span className={styles.brandMark} aria-hidden="true">
             AT
           </span>
-          <span>App Treino</span>
+          <span>Kady</span>
         </NavLink>
 
         <nav className={styles.desktopNav} aria-label="Navegação do personal">
@@ -65,7 +65,7 @@ function PersonalLayout() {
           <span className={styles.brandMark} aria-hidden="true">
             AT
           </span>
-          <span>App Treino</span>
+          <span>Kady</span>
         </NavLink>
         <button
           className={styles.mobileLogout}

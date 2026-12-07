@@ -75,7 +75,7 @@ function LoginPage() {
           <span className={styles.brandMark} aria-hidden="true">
             AT
           </span>
-          <p className={styles.brand}>App Treino</p>
+          <p className={styles.brand}>Kady</p>
           <h1 id="login-title">Entrar</h1>
           <p className={styles.supportText}>
             Acesse seus treinos e acompanhe sua evolução.

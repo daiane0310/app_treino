@@ -51,6 +51,19 @@ jobs:
             target/aluno-screenshots/
             target/personal-screenshots/
           if-no-files-found: ignore
+      - name: Validar a PWA no build de produção
+        working-directory: frontend
+        env:
+          VITE_API_URL: http://127.0.0.1:18093
+        run: |
+          npm run build
+          node tests/pwa-real.mjs
+      - name: Guardar capturas da PWA
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: kady-pwa
+          path: target/kady-pwa/
+          if-no-files-found: error
       - name: Auditar dependências empacotadas
         env:
           GITHUB_TOKEN: ${{ github.token }}
