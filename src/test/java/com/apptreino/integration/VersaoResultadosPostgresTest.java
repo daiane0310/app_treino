@@ -322,10 +322,38 @@ class VersaoResultadosPostgresTest {
     }
 
     @Test
+    void programaSemanaEExcluiApenasTreinoSemHistorico() throws Exception {
+        String personal = token("personal@example.test");
+        String aluno = token("aluno@example.test");
+        var criado = http.perform(post("/alunos/2/treinos").header("Authorization", personal)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"nome":"Semana teste","ativo":true,"diasSemana":["MONDAY","FRIDAY"]}
+                            """))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.diasSemana[1]").value("FRIDAY"))
+                .andReturn();
+        var json = new com.fasterxml.jackson.databind.ObjectMapper();
+        long id = json.readTree(criado.getResponse().getContentAsString()).get("id").asLong();
+        http.perform(put("/treinos/{id}", id).header("Authorization", personal).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Semana teste\",\"ativo\":false}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.diasSemana[0]").value("MONDAY"));
+        http.perform(post("/treinos/{id}/exercicios", id).header("Authorization", personal)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"exercicioId":1,"ordem":1,"seriesPrescritas":[{"numeroSerie":1,"repeticoes":10,"carga":20}]}
+                            """))
+                .andExpect(status().isCreated());
+        http.perform(delete("/treinos/{id}", id).header("Authorization", aluno)).andExpect(status().isForbidden());
+        http.perform(delete("/treinos/1").header("Authorization", personal)).andExpect(status().isConflict());
+        http.perform(delete("/treinos/{id}", id).header("Authorization", personal)).andExpect(status().isNoContent());
+        http.perform(get("/treinos/{id}", id).header("Authorization", personal)).andExpect(status().isNotFound());
+    }
+
+    @Test
     void migraLegadoEImpedePerdaDeResultadosConcorrentes() throws Exception {
         String aluno = token("aluno@example.test");
         String outro = token("outro@example.test");
-        assertEquals(List.of("1", "2", "3", "4"), jdbc.queryForList(
+        assertEquals(List.of("1", "2", "3", "4", "5"), jdbc.queryForList(
                 "SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank", String.class));
         http.perform(get("/execucoes/1").header("Authorization", aluno))
                 .andExpect(status().isOk())

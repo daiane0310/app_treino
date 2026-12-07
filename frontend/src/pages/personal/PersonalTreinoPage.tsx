@@ -1,3 +1,6 @@
+import { DiasSemana } from '../../components/treinos/DiasSemana'
+import type { DiaSemana } from '../../types/treino'
+import { useNavigate } from 'react-router-dom'
 import SeriesEditor from '../../components/series/SeriesEditor'
 import { emptySerie, prescriptionDrafts, seriesRequest, type SerieDraft } from '../../components/series/seriesUtils'
 import axios from 'axios'
@@ -13,7 +16,7 @@ import {
   removerExercicioDoTreino,
   reordenarExerciciosDoTreino,
 } from '../../services/treinoExercicioService'
-import { atualizarTreino, getTreinoPorId } from '../../services/treinoService'
+import { atualizarTreino, excluirTreino, getTreinoPorId } from '../../services/treinoService'
 import type { ExercicioResponse } from '../../types/exercicio'
 import type { TreinoResponse, TreinoUpdateRequest } from '../../types/treino'
 import type {
@@ -63,6 +66,9 @@ function PersonalTreinoPage() {
     alunoId: string
     treinoId: string
   }>()
+  const navegar = useNavigate()
+  const [diasSemana, setDiasSemana] = useState<DiaSemana[]>([])
+  const [excluindo, setExcluindo] = useState(false)
   const [treino, setTreino] = useState<TreinoResponse | null>(null)
   const [exercicios, setExercicios] = useState<TreinoExercicioResponse[]>([])
   const [correctAlunoId, setCorrectAlunoId] = useState<number | null>(null)
@@ -485,6 +491,20 @@ function PersonalTreinoPage() {
     }
   }
 
+  async function excluirTreinoAtual() {
+    if (!treino || excluindo || !window.confirm('Excluir definitivamente este treino sem execuções?')) return
+    setExcluindo(true)
+    setWorkoutEditError(null)
+    try {
+      await excluirTreino(treino.id)
+      navegar(`/personal/alunos/${treino.alunoId}`, { replace: true })
+    } catch (error) {
+      setWorkoutEditError(getErrorMessage(error))
+    } finally {
+      setExcluindo(false)
+    }
+  }
+
   function iniciarEdicaoDoTreino() {
     if (
       treino === null ||
@@ -502,6 +522,7 @@ function PersonalTreinoPage() {
 
     setWorkoutName(treino.nome)
     setWorkoutDescription(treino.descricao ?? '')
+    setDiasSemana(treino.diasSemana ?? [])
     setWorkoutEditError(null)
     setWorkoutSuccessMessage(null)
     setIsWorkoutEditing(true)
@@ -542,6 +563,7 @@ function PersonalTreinoPage() {
       nome: normalizedName,
       descricao: normalizedDescription || null,
       ativo: treino.ativo,
+      diasSemana,
     }
 
     setIsWorkoutSaving(true)
@@ -794,6 +816,7 @@ function PersonalTreinoPage() {
                     />
                   </div>
                   <div>
+                    <DiasSemana valor={diasSemana} mudar={setDiasSemana} disabled={isWorkoutSaving} />
                     <label htmlFor="workout-edit-description">Descrição</label>
                     <textarea
                       id="workout-edit-description"
@@ -825,7 +848,11 @@ function PersonalTreinoPage() {
               </form>
             )}
 
+            {!isWorkoutEditing && workoutEditError && <p role="alert">{workoutEditError}</p>}
             <div className={styles.workoutHeaderActions}>
+              {!isWorkoutEditing && <button className={styles.deactivateWorkoutButton} type="button"
+                disabled={excluindo || isUpdatingWorkoutStatus || isFormOpen || editingId !== null || reorderItems !== null}
+                onClick={() => void excluirTreinoAtual()}>{excluindo ? 'Excluindo…' : 'Excluir treino'}</button>}
               {!isWorkoutEditing && (
                 <button
                   className={styles.editWorkoutButton}

@@ -10,6 +10,7 @@ public class TreinoResponse {
     private final String nome;
     private final String descricao;
     private final boolean ativo;
+    private final java.util.List<java.time.DayOfWeek> diasSemana;
     private final Long alunoId;
     private final String alunoNome;
     private final Long personalId;
@@ -22,6 +23,7 @@ public class TreinoResponse {
         this.nome = treino.getNome();
         this.descricao = treino.getDescricao();
         this.ativo = treino.isAtivo();
+        this.diasSemana = treino.getDiasSemana();
         this.alunoId = treino.getAluno().getId();
         this.alunoNome = treino.getAluno().getNome();
         this.personalId = treino.getPersonal().getId();
@@ -45,6 +47,8 @@ public class TreinoResponse {
     public boolean isAtivo() {
         return ativo;
     }
+
+    public java.util.List<java.time.DayOfWeek> getDiasSemana() { return diasSemana; }
 
     public Long getAlunoId() {
         return alunoId;

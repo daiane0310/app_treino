@@ -1,3 +1,5 @@
+import { dias } from '../../components/treinos/dias'
+import type { DiaSemana } from '../../types/treino'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import EmptyState from '../../components/feedback/EmptyState'
@@ -11,6 +13,7 @@ import { alunoError } from './alunoUtils'
 import styles from './Aluno.module.css'
 
 export default function AlunoTreinosPage() {
+  const [dia, setDia] = useState<DiaSemana | ''>('')
   const [treinos, setTreinos] = useState<TreinoResponse[] | null>(null)
   const [sessoes, setSessoes] = useState<ExecucaoTreinoResumoResponse[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -30,6 +33,8 @@ export default function AlunoTreinosPage() {
   }, [reload])
   if (error) return <ErrorState message={error} onRetry={() => setReload(value => value + 1)} />
   if (!treinos) return <PageLoader />
+  const hoje = (Object.keys(dias) as DiaSemana[])[(new Date().getDay() + 6) % 7]
+  const visiveis = dia ? treinos.filter(t => t.diasSemana?.includes(dia)) : treinos
   return <main className={styles.page}>
     <header><p className={styles.eyebrow}>Área do aluno</p><h1>Meus treinos</h1><p>Consulte sua prescrição e continue seu treino.</p></header>
     <section aria-labelledby="ongoing"><h2 id="ongoing">Sessões em andamento</h2>
@@ -38,11 +43,17 @@ export default function AlunoTreinosPage() {
         <Link className={styles.button} to={`/aluno/execucoes/${sessao.id}`}>Continuar treino</Link>
       </li>)}</ul>}
     </section>
-    <h2>Treinos ativos</h2>
-    {!treinos.length ? <EmptyState title="Nenhum treino disponível" description="Seus treinos aparecerão aqui quando forem cadastrados pelo personal." /> :
-      <ul className={styles.grid}>{treinos.map(treino => <li className={styles.card} key={treino.id}>
+    <h2>Programação semanal</h2>
+    <label>Dia da semana <select aria-label="Dia da semana" value={dia} onChange={e => setDia(e.target.value as DiaSemana | '')}>
+      <option value="">Todos os dias</option>
+      {Object.entries(dias).map(([id, nome]) => <option key={id} value={id}>{nome}{id === hoje ? ' · Hoje' : ''}</option>)}
+    </select></label>
+    {!visiveis.length ? <EmptyState title="Nenhum treino disponível" description="Seus treinos aparecerão aqui quando forem cadastrados pelo personal." /> :
+      <ul className={styles.grid}>{visiveis.map(treino => <li className={styles.card} key={treino.id}>
         <span className={treino.ativo ? styles.active : styles.inactive}>{treino.ativo ? 'Ativo' : 'Inativo'}</span>
         <h2>{treino.nome}</h2>
+        {treino.diasSemana?.includes(hoje) && <strong>Previsto para hoje</strong>}
+        <p>{treino.diasSemana?.length ? treino.diasSemana.map(d => dias[d]).join(', ') : 'Sem dias definidos'}</p>
         {treino.descricao && <p className={styles.text}>{treino.descricao}</p>}
         <Link className={styles.button} to={`/aluno/treinos/${treino.id}`} aria-label={`Abrir treino ${treino.nome}`}>Abrir treino</Link>
       </li>)}</ul>}

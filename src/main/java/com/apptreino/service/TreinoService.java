@@ -11,6 +11,7 @@ import com.apptreino.repository.TreinoRepository;
 import com.apptreino.repository.UsuarioRepository;
 import com.apptreino.repository.VinculoPersonalAlunoRepository;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +22,7 @@ import java.util.NoSuchElementException;
 @Service
 public class TreinoService {
 
+    private final JdbcTemplate jdbc;
     private final TreinoRepository treinoRepository;
     private final UsuarioRepository usuarioRepository;
     private final VinculoPersonalAlunoRepository vinculoRepository;
@@ -28,8 +30,9 @@ public class TreinoService {
     public TreinoService(
             TreinoRepository treinoRepository,
             UsuarioRepository usuarioRepository,
-            VinculoPersonalAlunoRepository vinculoRepository
+            VinculoPersonalAlunoRepository vinculoRepository, JdbcTemplate jdbc
     ) {
+        this.jdbc = jdbc;
         this.treinoRepository = treinoRepository;
         this.usuarioRepository = usuarioRepository;
         this.vinculoRepository = vinculoRepository;
@@ -57,6 +60,7 @@ public class TreinoService {
                 request.isAtivo()
         );
 
+        if (request.getDiasSemana() != null) treino.programarSemana(request.getDiasSemana());
         return new TreinoResponse(treinoRepository.save(treino));
     }
 
@@ -102,7 +106,31 @@ public class TreinoService {
                 request.isAtivo()
         );
 
+        if (request.getDiasSemana() != null) treino.programarSemana(request.getDiasSemana());
         return new TreinoResponse(treinoRepository.saveAndFlush(treino));
+    }
+
+    @Transactional
+    public void excluirTreino(Long treinoId, Authentication authentication) {
+        Usuario solicitante = buscarUsuarioAutenticado(authentication);
+        if (solicitante.getTipo() != TipoUsuario.PERSONAL) {
+            throw new AccessDeniedException("Apenas o Personal pode excluir seus treinos");
+        }
+        // A criação de uma execução adquire o mesmo bloqueio no treino.
+        Treino treino = treinoRepository.findByIdForUpdate(treinoId)
+                .orElseThrow(() -> new NoSuchElementException("Treino não encontrado"));
+        validarPermissaoDeEdicao(solicitante, treino);
+        Boolean temHistorico = jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM execucoes_treino WHERE treino_id = ?)", Boolean.class, treinoId);
+        if (Boolean.TRUE.equals(temHistorico)) {
+            throw new IllegalStateException("Este treino tem execuções e não pode ser excluído. Você pode inativá-lo.");
+        }
+        jdbc.update("""
+                DELETE FROM series_prescritas WHERE treino_exercicio_id IN
+                (SELECT id FROM treino_exercicios WHERE treino_id = ?)
+                """, treinoId);
+        jdbc.update("DELETE FROM treino_exercicios WHERE treino_id = ?", treinoId);
+        treinoRepository.delete(treino);
     }
 
     @Transactional(readOnly = true)

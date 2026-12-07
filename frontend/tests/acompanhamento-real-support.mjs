@@ -53,7 +53,7 @@ export async function comApp(porta, pasta, teste) {
       const tokenPersonal = await login(personal.email)
       const tokenAluno = await login(aluno.email)
       const treino = await api('POST', `/alunos/${aluno.id}/treinos`, 201, tokenPersonal, {
-        nome: 'Treino de pernas', descricao: 'Força e controle', ativo: true,
+        nome: 'Treino de pernas', descricao: 'Força e controle', ativo: true, diasSemana: ['MONDAY', 'FRIDAY'],
       })
       await api('POST', `/treinos/${treino.id}/exercicios`, 201, tokenPersonal, {
         exercicioId: exercicio.id, ordem: 1, observacoes: 'Controle a descida.',

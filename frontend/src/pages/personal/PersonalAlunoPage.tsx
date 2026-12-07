@@ -1,3 +1,5 @@
+import { DiasSemana } from '../../components/treinos/DiasSemana'
+import type { DiaSemana } from '../../types/treino'
 import { type FormEvent, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import EmptyState from '../../components/feedback/EmptyState'
@@ -31,6 +33,7 @@ function PersonalAlunoPage() {
   const [canRetry, setCanRetry] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
   const [isFormOpen, setIsFormOpen] = useState(false)
+  const [diasSemana, setDiasSemana] = useState<DiaSemana[]>([])
   const [nome, setNome] = useState('')
   const [descricao, setDescricao] = useState('')
   const [ativo, setAtivo] = useState(true)
@@ -108,6 +111,7 @@ function PersonalAlunoPage() {
   function limparFormulario() {
     setNome('')
     setDescricao('')
+    setDiasSemana([])
     setAtivo(true)
     setFormError(null)
   }
@@ -139,6 +143,7 @@ function PersonalAlunoPage() {
       nome: nomeNormalizado,
       descricao: descricaoNormalizada || null,
       ativo,
+      diasSemana,
     }
   }
 
@@ -309,6 +314,7 @@ function PersonalAlunoPage() {
                   </div>
 
                   <div>
+                    <DiasSemana valor={diasSemana} mudar={setDiasSemana} disabled={isSubmitting} />
                     <label htmlFor="workout-description">Descrição</label>
                     <textarea
                       id="workout-description"

@@ -40,3 +40,7 @@ export async function atualizarTreino(
   const response = await api.put<TreinoResponse>(`/treinos/${treinoId}`, request)
   return response.data
 }
+
+export async function excluirTreino(id: number) {
+  await api.delete(`/treinos/${id}`)
+}
