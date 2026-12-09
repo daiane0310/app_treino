@@ -96,7 +96,10 @@ export async function comApp(porta, pasta, teste) {
           await page.goto(caminho)
           await preparar(page)
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, `${caminho} a ${width}px`)
-          if (nome !== 'tablet' || pasta === 'fichas-screenshots') await page.screenshot({ path: resolve(destino, `${arquivo}-${nome}.png`), fullPage: true })
+          if (nome !== 'tablet' || pasta === 'fichas-screenshots') {
+            await page.evaluate(() => window.scrollTo(0, 0))
+            await page.screenshot({ path: resolve(destino, `${arquivo}-${nome}.png`), fullPage: true })
+          }
         }
         console.log(`${pasta} verificada em ${width}×${height}`)
       }
