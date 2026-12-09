@@ -11,9 +11,9 @@ export function DiasSemana({ valor, mudar, disabled }: {
     {Object.entries(dias).map(([id, nome]) => {
       const dia = id as DiaSemana
       return <label key={dia} className={styles.option}>
-        <input type="checkbox" checked={valor.includes(dia)} onChange={e =>
+        <input type="checkbox" aria-label={nome} checked={valor.includes(dia)} onChange={e =>
           mudar(e.target.checked ? [...valor, dia] : valor.filter(item => item !== dia))} />
-        {nome}
+        <span>{nome.slice(0, 3)}</span>
       </label>
     })}
   </fieldset>

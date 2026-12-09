@@ -13,7 +13,6 @@ import { alunoError } from './alunoUtils'
 import styles from './Aluno.module.css'
 
 export default function AlunoTreinosPage() {
-  const [dia, setDia] = useState<DiaSemana | ''>('')
   const [treinos, setTreinos] = useState<TreinoResponse[] | null>(null)
   const [sessoes, setSessoes] = useState<ExecucaoTreinoResumoResponse[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -34,7 +33,15 @@ export default function AlunoTreinosPage() {
   if (error) return <ErrorState message={error} onRetry={() => setReload(value => value + 1)} />
   if (!treinos) return <PageLoader />
   const hoje = (Object.keys(dias) as DiaSemana[])[(new Date().getDay() + 6) % 7]
-  const visiveis = dia ? treinos.filter(t => t.diasSemana?.includes(dia)) : treinos
+  const semProgramacao = treinos.filter(treino => !treino.diasSemana?.length)
+  function renderTreinos(lista: TreinoResponse[], dia?: DiaSemana) {
+    return <ul className={styles.scheduleList}>{lista.map(treino => <li key={treino.id}>
+      <Link to={`/aluno/treinos/${treino.id}`}
+        aria-label={`Abrir treino ${treino.nome}${dia ? ` — ${dias[dia]}` : ''}`}>
+        {treino.nome}
+      </Link>
+    </li>)}</ul>
+  }
   return <main className={styles.page}>
     <header><p className={styles.eyebrow}>Área do aluno</p><h1>Meus treinos</h1><p>Consulte sua prescrição e continue seu treino.</p></header>
     <section aria-labelledby="ongoing"><h2 id="ongoing">Sessões em andamento</h2>
@@ -43,19 +50,19 @@ export default function AlunoTreinosPage() {
         <Link className={styles.button} to={`/aluno/execucoes/${sessao.id}`}>Continuar treino</Link>
       </li>)}</ul>}
     </section>
-    <h2>Programação semanal</h2>
-    <label>Dia da semana <select aria-label="Dia da semana" value={dia} onChange={e => setDia(e.target.value as DiaSemana | '')}>
-      <option value="">Todos os dias</option>
-      {Object.entries(dias).map(([id, nome]) => <option key={id} value={id}>{nome}{id === hoje ? ' · Hoje' : ''}</option>)}
-    </select></label>
-    {!visiveis.length ? <EmptyState title="Nenhum treino disponível" description="Seus treinos aparecerão aqui quando forem cadastrados pelo personal." /> :
-      <ul className={styles.grid}>{visiveis.map(treino => <li className={styles.card} key={treino.id}>
-        <span className={treino.ativo ? styles.active : styles.inactive}>{treino.ativo ? 'Ativo' : 'Inativo'}</span>
-        <h2>{treino.nome}</h2>
-        {treino.diasSemana?.includes(hoje) && <strong>Previsto para hoje</strong>}
-        <p>{treino.diasSemana?.length ? treino.diasSemana.map(d => dias[d]).join(', ') : 'Sem dias definidos'}</p>
-        {treino.descricao && <p className={styles.text}>{treino.descricao}</p>}
-        <Link className={styles.button} to={`/aluno/treinos/${treino.id}`} aria-label={`Abrir treino ${treino.nome}`}>Abrir treino</Link>
-      </li>)}</ul>}
+    <section aria-labelledby="semana"><h2 id="semana">Programação semanal</h2>
+      <ol className={styles.schedule}>{(Object.keys(dias) as DiaSemana[]).map(dia => {
+        const previstos = treinos.filter(treino => treino.diasSemana?.includes(dia))
+        return <li key={dia} className={dia === hoje ? styles.today : undefined} aria-current={dia === hoje ? 'date' : undefined}>
+          <h3>{dias[dia]}{dia === hoje && <span className={styles.active}>Hoje</span>}</h3>
+          {previstos.length ? renderTreinos(previstos, dia) : <p>Descanso</p>}
+        </li>
+      })}</ol>
+    </section>
+    {!!semProgramacao.length && <section aria-labelledby="sem-dia">
+      <h2 id="sem-dia">Treinos sem programação</h2>
+      {renderTreinos(semProgramacao)}
+    </section>}
+    {!treinos.length && <EmptyState title="Nenhum treino disponível" description="Seus treinos aparecerão aqui quando forem cadastrados pelo personal." />}
   </main>
 }

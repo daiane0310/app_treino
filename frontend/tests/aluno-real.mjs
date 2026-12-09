@@ -10,11 +10,8 @@ await comApp(process.argv[2], 'aluno-screenshots', async ({ api, abrir, capturar
   const el = {
     inicio: p => p.getByRole('heading', { name: 'Olá, Ana Martins' }).waitFor(),
     treinos: async p => {
-      const filtro = p.getByRole('combobox', { name: 'Dia da semana' })
-      await filtro.selectOption('TUESDAY')
-      await p.getByText('Nenhum treino disponível', { exact: true }).waitFor()
-      await filtro.selectOption('FRIDAY')
-      await p.getByRole('link', { name: 'Abrir treino Treino de pernas' }).waitFor()
+      await p.getByText('Descanso', { exact: true }).first().waitFor()
+      await p.getByRole('link', { name: 'Abrir treino Treino de pernas — Sexta-feira' }).waitFor()
     },
     execucao: p => p.getByLabel('Repetições realizadas série 1').waitFor(),
     finalizacao: async p => {

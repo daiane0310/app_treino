@@ -32,7 +32,7 @@ done
 "${docker_cmd[@]}" exec "$postgres" pg_isready -h 127.0.0.1 -p "$port" -U versao_test -d app_treino_versao_teste
 APP_TREINO_TEST_PG_PORT="$port" mvn -B "$@" clean verify
 
-# Um segundo banco vazio verifica a inicialização V1–V4 e a API pela rede.
+# Um segundo banco vazio verifica a inicialização V1–V5 e a API pela rede.
 "${docker_cmd[@]}" exec "$postgres" createdb -p "$port" -U versao_test app_treino_http_teste
 log=$(mktemp)
 backend_pid=
@@ -81,7 +81,7 @@ if [[ ${KADY_TEST_BROWSER:-0} == 1 ]]; then
   (
     cd frontend
     node tests/admin-real.mjs "$backend_port"
-    for perfil in aluno personal; do
+    for perfil in aluno personal fichas; do
       arquivo="tests/${perfil}-real.mjs"
       if [[ -f $arquivo ]]; then node "$arquivo" "$backend_port"; fi
     done

@@ -27,6 +27,10 @@ export async function comApp(porta, pasta, teste) {
         headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
         body: body === undefined ? undefined : JSON.stringify(body),
       })
+      if (Array.isArray(status)) {
+        assert(status.includes(res.status), `${method} ${path}: HTTP ${res.status}`)
+        return res.status
+      }
       assert.equal(res.status, status, `${method} ${path}`)
       return res.json()
     }
@@ -92,7 +96,7 @@ export async function comApp(porta, pasta, teste) {
           await page.goto(caminho)
           await preparar(page)
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, `${caminho} a ${width}px`)
-          if (nome !== 'tablet') await page.screenshot({ path: resolve(destino, `${arquivo}-${nome}.png`), fullPage: true })
+          if (nome !== 'tablet' || pasta === 'fichas-screenshots') await page.screenshot({ path: resolve(destino, `${arquivo}-${nome}.png`), fullPage: true })
         }
         console.log(`${pasta} verificada em ${width}×${height}`)
       }

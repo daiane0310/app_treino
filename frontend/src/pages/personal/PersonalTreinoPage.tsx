@@ -850,6 +850,7 @@ function PersonalTreinoPage() {
 
             {!isWorkoutEditing && workoutEditError && <p role="alert">{workoutEditError}</p>}
             <div className={styles.workoutHeaderActions}>
+              <Link className={styles.editWorkoutButton} to="ficha">Editar ficha</Link>
               {!isWorkoutEditing && <button className={styles.deactivateWorkoutButton} type="button"
                 disabled={excluindo || isUpdatingWorkoutStatus || isFormOpen || editingId !== null || reorderItems !== null}
                 onClick={() => void excluirTreinoAtual()}>{excluindo ? 'Excluindo…' : 'Excluir treino'}</button>}

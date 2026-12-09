@@ -1,0 +1,25 @@
+.page { max-width: 52rem; margin: 0 auto; }
+.page > a { color: var(--color-primary-strong); }
+.page h1 { font-size: clamp(1.5rem, 5vw, 2.125rem); }
+.form, .exercises, .list, .card details[open] { display: grid; gap: var(--space-4); }
+.form, .list { padding: 0; margin: 0; border: 0; min-width: 0; }
+.list { list-style: none; }
+.exercises h2 { margin: 0; font-size: 1.25rem; }
+.form > label, .card details > label, .actions label { display: grid; gap: var(--space-2); font-weight: 600; }
+.form :is(input:not([type="checkbox"]), textarea, select) { max-width: 100%; min-width: 0; }
+.form > label :is(input, textarea), .card textarea, .actions select {
+  width: 100%; padding: var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  background: var(--color-surface); color: var(--color-text-strong); font: inherit;
+}
+.form :is(input, select, button) { min-height: 2.75rem; }
+.form input[type="checkbox"] { min-height: auto; }
+.card { min-width: 0; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); padding: var(--space-3); }
+.card summary { cursor: pointer; font-weight: 700; padding-block: var(--space-2); overflow-wrap: anywhere; }
+.actions { display: flex; align-items: end; gap: var(--space-2); flex-wrap: wrap; }
+.actions label { flex: 1 1 15rem; min-width: 0; }
+.card .actions { margin-top: var(--space-2); }
+.form button { padding: var(--space-2) var(--space-3); font: inherit; font-weight: 700; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-primary-strong); cursor: pointer; }
+.form button:disabled { opacity: .55; cursor: default; }
+.form .save { background: var(--color-primary-strong); color: var(--color-on-primary); }
+.form .status { display: flex; align-items: center; }
+.error { padding: var(--space-3); background: var(--color-error-soft); color: var(--color-error); }

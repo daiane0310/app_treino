@@ -1,8 +1,11 @@
 package com.apptreino.controller;
 
+import com.apptreino.dto.FichaTreinoRequest;
+import com.apptreino.dto.FichaTreinoResponse;
 import com.apptreino.dto.TreinoCreateRequest;
 import com.apptreino.dto.TreinoResponse;
 import com.apptreino.dto.TreinoUpdateRequest;
+import com.apptreino.service.FichaTreinoService;
 import com.apptreino.service.TreinoService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -27,8 +30,28 @@ public class TreinoController {
 
     private final TreinoService treinoService;
 
-    public TreinoController(TreinoService treinoService) {
+    private final FichaTreinoService fichas;
+
+    public TreinoController(TreinoService treinoService, FichaTreinoService fichas) {
         this.treinoService = treinoService;
+        this.fichas = fichas;
+    }
+
+    @PostMapping("/alunos/{alunoId}/fichas")
+    public ResponseEntity<Map<String, Long>> criarFicha(
+            @PathVariable Long alunoId, @RequestBody FichaTreinoRequest ficha, Authentication auth) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("id", fichas.criar(alunoId, ficha, auth)));
+    }
+
+    @GetMapping("/treinos/{treinoId}/ficha")
+    public FichaTreinoResponse consultarFicha(@PathVariable Long treinoId, Authentication auth) {
+        return fichas.consultar(treinoId, auth);
+    }
+
+    @PutMapping("/treinos/{treinoId}/ficha")
+    public Map<String, Long> atualizarFicha(
+            @PathVariable Long treinoId, @RequestBody FichaTreinoRequest ficha, Authentication auth) {
+        return Map.of("id", fichas.atualizar(treinoId, ficha, auth));
     }
 
     @PostMapping("/alunos/{alunoId}/treinos")
