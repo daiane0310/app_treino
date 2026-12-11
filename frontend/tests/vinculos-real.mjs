@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import { comApp } from './acompanhamento-real-support.mjs'
 
 await comApp(process.argv[2], 'vinculos-screenshots', async ({ api, criarDados, abrir, capturar }) => {
-  const { aluno, personal, registrar } = await criarDados('vinculos')
+  const { aluno, personal, treino, tokenPersonal, registrar } = await criarDados('vinculos')
+  const midias = `/midias/treinos/${treino.id}`
+  await api('GET', midias, 200, tokenPersonal)
   const execucao = await registrar()
   const adm = await abrir('admin@example.test', '/admin')
   await capturar(adm, [['encerrar-vinculo', '/admin/vinculos', async page => {
@@ -31,4 +33,10 @@ await comApp(process.argv[2], 'vinculos-screenshots', async ({ api, criarDados, 
   })
   const detalhe = await api('GET', `/execucoes/${execucao.id}`, 200, login.token)
   assert.equal(detalhe.id, execucao.id)
+  const { token: admin } = await api('POST', '/auth/login', 200, undefined, {
+    email: 'admin@example.test', senha: 'senha-ficticia-ci',
+  })
+  await api('POST', `/personais/${personal.id}/alunos/${aluno.id}`, 201, admin)
+  await api('GET', midias, 403, tokenPersonal)
+  await api('DELETE', `${midias}/arquivo`, 403, tokenPersonal)
 })
