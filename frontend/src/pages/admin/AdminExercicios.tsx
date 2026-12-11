@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react'
-import { erroAdmin, salvarExercicio, type Exercicio, type Pagina } from '../../services/adminService'
+import { erroAdmin, salvarExercicio, type Exercicio as ExercicioBase, type Pagina } from '../../services/adminService'
 import { Busca, Resultados, Titulo } from './AdminShared'
 import { useAdminQuery } from './useAdminQuery'
 import s from './Admin.module.css'
+
+type Exercicio = ExercicioBase & { personalId?: number | null }
 
 function FormExercicio({ exercicio, cancelar, gravado }: {
   exercicio?: Exercicio; cancelar: () => void; gravado: (mensagem: string) => void
@@ -71,10 +73,10 @@ export default function AdminExercicios() {
       } />
       <Resultados consulta={consulta} vazio="Nenhum exercício encontrado" mudarPagina={setPagina}>{itens =>
         <ul className={s.list}>{itens.map(e => <li key={e.id} className={s.row}>
-          <div><strong>{e.nome}</strong>{e.descricao && <small>{e.descricao}</small>}</div>
+          <div><strong>{e.nome}</strong><small>{e.personalId == null ? 'Catálogo geral' : `Catálogo particular · Personal #${e.personalId}`}</small>{e.descricao && <small>{e.descricao}</small>}</div>
           <span className={e.ativo ? s.badge : s.inactive}>{e.ativo ? 'Ativo' : 'Inativo'}</span>
-          <button className={s.secondary} type="button" aria-label={`Editar ${e.nome}`}
-            disabled={!!edicao} onClick={() => { setEdicao(e); setMensagem('') }}>Editar</button>
+          {e.personalId == null && <button className={s.secondary} type="button" aria-label={`Editar ${e.nome}`}
+            disabled={!!edicao} onClick={() => { setEdicao(e); setMensagem('') }}>Editar</button>}
         </li>)}</ul>}
       </Resultados>
     </section>

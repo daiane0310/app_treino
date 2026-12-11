@@ -10,11 +10,17 @@ import java.util.List;
 
 public interface ExercicioRepository extends JpaRepository<Exercicio, Long> {
 
-    List<Exercicio> findAllByAtivoTrueOrderByNomeAscIdAsc();
+    @Query("""
+            select e from Exercicio e
+            where (e.personalId is null or e.personalId = :personalId)
+              and (:ativo is null or e.ativo = :ativo)
+            order by e.nome, e.id
+            """)
+    List<Exercicio> listarCatalogo(Long personalId, Boolean ativo);
 
-    boolean existsByNomeIgnoreCase(String nome);
+    boolean existsByNomeIgnoreCaseAndPersonalId(String nome, Long personalId);
 
-    boolean existsByNomeIgnoreCaseAndIdNot(String nome, Long id);
+    boolean existsByNomeIgnoreCaseAndPersonalIdAndIdNot(String nome, Long personalId, Long id);
 
     @Query("""
             select e from Exercicio e

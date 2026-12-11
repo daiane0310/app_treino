@@ -7,6 +7,7 @@ const links = [
   { url: '/admin/usuarios', nome: 'Usuários' },
   { url: '/admin/vinculos', nome: 'Vínculos' },
   { url: '/admin/exercicios', nome: 'Exercícios' },
+  { url: '/admin/modelos', nome: 'Modelos' },
 ]
 
 export default function AdminLayout() {

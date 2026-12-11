@@ -44,6 +44,8 @@ function PersonalLayout() {
           <NavLink className={navLinkClass} to="/personal/alunos">
             Alunos
           </NavLink>
+          <NavLink className={navLinkClass} to="/personal/exercicios">Exercícios</NavLink>
+          <NavLink className={navLinkClass} to="/personal/modelos">Modelos</NavLink>
         </nav>
 
         <div className={styles.userArea}>
@@ -97,6 +99,8 @@ function PersonalLayout() {
         <NavLink className={navLinkClass} to="/personal/alunos">
           Alunos
         </NavLink>
+        <NavLink className={navLinkClass} to="/personal/exercicios">Exercícios</NavLink>
+        <NavLink className={navLinkClass} to="/personal/modelos">Modelos</NavLink>
       </nav>
     </div>
   )

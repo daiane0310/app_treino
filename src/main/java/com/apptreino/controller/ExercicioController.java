@@ -15,7 +15,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -23,7 +22,6 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 
 @RestController
-@RequestMapping("/exercicios")
 public class ExercicioController {
 
     private final ExercicioService exercicioService;
@@ -32,12 +30,12 @@ public class ExercicioController {
         this.exercicioService = exercicioService;
     }
 
-    @GetMapping
-    public ResponseEntity<List<ExercicioResponse>> listarExerciciosAtivos() {
-        return ResponseEntity.ok(exercicioService.listarExerciciosAtivos());
+    @GetMapping("/exercicios")
+    public ResponseEntity<List<ExercicioResponse>> listarExerciciosAtivos(Authentication authentication) {
+        return ResponseEntity.ok(exercicioService.listarExerciciosAtivos(authentication));
     }
 
-    @PostMapping
+    @PostMapping("/exercicios")
     public ResponseEntity<ExercicioResponse> criarExercicio(
             @RequestBody ExercicioCreateRequest request, Authentication authentication
     ) {
@@ -45,7 +43,7 @@ public class ExercicioController {
         return ResponseEntity.status(HttpStatus.CREATED).body(exercicio);
     }
 
-    @PutMapping("/{exercicioId}")
+    @PutMapping("/exercicios/{exercicioId}")
     public ResponseEntity<ExercicioResponse> atualizarExercicio(
             @PathVariable Long exercicioId,
             @RequestBody ExercicioUpdateRequest request,
@@ -54,6 +52,24 @@ public class ExercicioController {
         return ResponseEntity.ok(
                 exercicioService.atualizarExercicio(exercicioId, request, authentication)
         );
+    }
+
+    @GetMapping("/personais/me/exercicios")
+    public List<ExercicioResponse> listarParaPersonal(Authentication authentication) {
+        return exercicioService.listarParaPersonal(authentication);
+    }
+
+    @PostMapping("/personais/me/exercicios")
+    public ResponseEntity<ExercicioResponse> criarExercicioProprio(
+            @RequestBody ExercicioCreateRequest request, Authentication authentication) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(exercicioService.criarExercicioProprio(request, authentication));
+    }
+
+    @PutMapping("/personais/me/exercicios/{id}")
+    public ExercicioResponse atualizarExercicioProprio(
+            @PathVariable Long id, @RequestBody ExercicioUpdateRequest request, Authentication authentication) {
+        return exercicioService.atualizarExercicioProprio(id, request, authentication);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

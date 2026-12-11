@@ -68,6 +68,7 @@ public class TreinoExercicioService {
         validarAdministracaoDoTreino(solicitante, treino);
 
         Exercicio exercicio = exercicioRepository.findById(request.getExercicioId())
+                .filter(item -> item.getPersonalId() == null || item.getPersonalId().equals(treino.getPersonal().getId()))
                 .orElseThrow(() -> new NoSuchElementException("Exercício não encontrado"));
 
         if (!exercicio.isAtivo()) {

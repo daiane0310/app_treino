@@ -6,6 +6,7 @@ import SeriesEditor from '../../components/series/SeriesEditor'
 import { emptySerie, prescriptionDrafts, seriesRequest, type SerieDraft } from '../../components/series/seriesUtils'
 import { DiasSemana } from '../../components/treinos/DiasSemana'
 import { getExerciciosAtivos } from '../../services/exercicioService'
+import { getModelosFicha, salvarModeloFicha, type ModeloFicha } from '../../services/modeloFichaService'
 import { getFicha, salvarFicha } from '../../services/treinoService'
 import type { ExercicioResponse } from '../../types/exercicio'
 import type { DiaSemana } from '../../types/treino'
@@ -23,16 +24,37 @@ interface Item {
   legado?: boolean
 }
 
-function Editor({ alunoId, treinoId }: { alunoId: number; treinoId?: number }) {
+type EditorProps = { alunoId: number; treinoId?: number; modelos?: undefined; modeloId?: undefined }
+  | { modelos: string; modeloId?: number; alunoId?: undefined; treinoId?: undefined }
+
+function itensDoModelo(modelo: ModeloFicha, catalogo: ExercicioResponse[], gerarChave: () => number): Item[] {
+  return modelo.exercicios.map(item => ({
+    key: gerarChave(),
+    exercicioId: item.exercicioId,
+    nome: catalogo.find(exercicio => exercicio.id === item.exercicioId)?.nome ?? `Exercício indisponível #${item.exercicioId}`,
+    observacoes: item.observacoes ?? '',
+    series: item.seriesPrescritas.map(serie => ({
+      repeticoes: serie.repeticoes?.toString() ?? '',
+      carga: serie.carga?.toString() ?? '',
+    })),
+  }))
+}
+
+function Editor({ alunoId, treinoId, modelos, modeloId }: EditorProps) {
   const navigate = useNavigate()
   const base = `/personal/alunos/${alunoId}`
-  const voltar = treinoId ? `${base}/treinos/${treinoId}` : base
+  const voltar = modelos ?? (treinoId ? `${base}/treinos/${treinoId}` : base)
   const nextKey = useRef(0)
   const submitting = useRef(false)
   const active = useRef(false)
   const [lista, setLista] = useState<Item[]>([])
   const [catalogo, setCatalogo] = useState<ExercicioResponse[]>([])
   const [selecionado, selecionar] = useState('')
+  const [buscaExercicio, setBuscaExercicio] = useState('')
+  const [opcoesModelo, setOpcoesModelo] = useState<ModeloFicha[]>()
+  const [buscandoModelos, setBuscandoModelos] = useState(false)
+  const [selecionadoModelo, selecionarModelo] = useState('')
+  const [versaoModelo, setVersaoModelo] = useState<number>()
   const [nome, setNome] = useState('')
   const [descricao, setDescricao] = useState('')
   const [dias, setDias] = useState<DiaSemana[]>([])
@@ -46,13 +68,30 @@ function Editor({ alunoId, treinoId }: { alunoId: number; treinoId?: number }) {
   useEffect(() => {
     active.current = true
     let current = true
-    Promise.all([getExerciciosAtivos(), treinoId ? getFicha(treinoId) : null]).then(([exercicios, ficha]) => {
+    Promise.all([
+      getExerciciosAtivos(),
+      treinoId ? getFicha(treinoId) : null,
+      modeloId ? getModelosFicha() : null,
+    ]).then(([exercicios, ficha, registros]) => {
       if (!current) return
       if (ficha && ficha.treino.alunoId !== alunoId) {
         setErroCarga('Este treino não pertence ao aluno informado.')
         return
       }
-      setCatalogo(exercicios.filter(exercicio => exercicio.ativo))
+      const disponiveis = exercicios.filter(exercicio => exercicio.ativo)
+      setCatalogo(disponiveis)
+      if (modeloId) {
+        const modelo = registros?.find(item => item.id === modeloId && item.editavel)
+        if (!modelo) {
+          setErroCarga('Modelo editável não encontrado.')
+          return
+        }
+        setNome(modelo.nome)
+        setDescricao(modelo.descricao ?? '')
+        setDias(modelo.diasSemana)
+        setVersaoModelo(modelo.versao)
+        setLista(itensDoModelo(modelo, disponiveis, () => ++nextKey.current))
+      }
       if (ficha) {
         setNome(ficha.treino.nome)
         setDescricao(ficha.treino.descricao ?? '')
@@ -72,7 +111,7 @@ function Editor({ alunoId, treinoId }: { alunoId: number; treinoId?: number }) {
     }).catch((error: unknown) => { if (current) setErroCarga(getErrorMessage(error)) })
       .finally(() => { if (current) setCarregando(false) })
     return () => { current = false; active.current = false }
-  }, [alunoId, treinoId])
+  }, [alunoId, treinoId, modeloId])
 
   function alterar(key: number, valores: Partial<Item>) {
     setLista(itens => itens.map(item => item.key === key ? { ...item, ...valores } : item))
@@ -87,7 +126,35 @@ function Editor({ alunoId, treinoId }: { alunoId: number; treinoId?: number }) {
     })
   }
 
-  const disponiveis = catalogo.filter(exercicio => !lista.some(item => item.exercicioId === exercicio.id))
+  const disponiveis = catalogo.filter(exercicio => !lista.some(item => item.exercicioId === exercicio.id)
+    && exercicio.nome.toLocaleLowerCase('pt-BR').includes(buscaExercicio.trim().toLocaleLowerCase('pt-BR')))
+  const indisponiveis = lista.some(item => !item.original && !catalogo.some(exercicio => exercicio.id === item.exercicioId))
+
+  async function buscarModelos() {
+    setBuscandoModelos(true)
+    setErro(undefined)
+    try {
+      const dados = await getModelosFicha()
+      if (active.current) setOpcoesModelo(dados)
+    } catch (error: unknown) {
+      if (active.current) setErro(getErrorMessage(error))
+    } finally {
+      if (active.current) setBuscandoModelos(false)
+    }
+  }
+
+  function carregarModelo() {
+    const modelo = opcoesModelo?.find(item => String(item.id) === selecionadoModelo)
+    if (!modelo) return
+    if ((lista.length || nome.trim() || descricao.trim() || dias.length) &&
+      !window.confirm('Substituir os dados desta ficha pelo modelo selecionado?')) return
+    setNome(modelo.nome)
+    setDescricao(modelo.descricao ?? '')
+    setDias(modelo.diasSemana)
+    setLista(itensDoModelo(modelo, catalogo, () => ++nextKey.current))
+    setErro(undefined)
+    selecionarModelo('')
+  }
 
   function adicionar() {
     const exercicio = disponiveis.find(item => String(item.id) === selecionado)
@@ -120,11 +187,15 @@ function Editor({ alunoId, treinoId }: { alunoId: number; treinoId?: number }) {
     if (submitting.current) return
     setErro(undefined)
     if (!nome.trim()) {
-      setErro('Informe o nome do treino.')
+      setErro(modelos ? 'Informe o nome do modelo.' : 'Informe o nome do treino.')
       return
     }
     if (!treinoId && !lista.length) {
       setErro('Adicione ao menos um exercício à ficha.')
+      return
+    }
+    if (indisponiveis) {
+      setErro('Remova os exercícios indisponíveis antes de salvar.')
       return
     }
     let exercicios
@@ -137,8 +208,18 @@ function Editor({ alunoId, treinoId }: { alunoId: number; treinoId?: number }) {
     submitting.current = true
     setSalvando(true)
     try {
-      const id = await salvarFicha(alunoId, treinoId, { nome: nome.trim(), descricao: descricao.trim() || null, diasSemana: dias, ativo, exercicios, versao })
-      if (active.current) navigate(`${base}/treinos/${id}`, { replace: true })
+      const dados = { nome: nome.trim(), descricao: descricao.trim() || null, diasSemana: dias }
+      if (modelos) {
+        await salvarModeloFicha(modeloId, { ...dados, versao: versaoModelo, exercicios: exercicios.map(item => ({
+          exercicioId: item.exercicioId,
+          observacoes: item.observacoes,
+          seriesPrescritas: item.seriesPrescritas ?? [],
+        })) })
+        if (active.current) navigate(modelos, { replace: true })
+      } else if (alunoId !== undefined) {
+        const id = await salvarFicha(alunoId, treinoId, { ...dados, ativo, exercicios, versao })
+        if (active.current) navigate(`${base}/treinos/${id}`, { replace: true })
+      }
     } catch (error: unknown) {
       if (active.current) setErro(getErrorMessage(error))
     } finally {
@@ -151,10 +232,24 @@ function Editor({ alunoId, treinoId }: { alunoId: number; treinoId?: number }) {
   if (erroCarga) return <><Link to={voltar}>Voltar</Link><ErrorState message={erroCarga} /></>
   return <section className={styles.page}>
     <Link to={voltar}>Voltar</Link>
-    <h1>{treinoId ? 'Editar ficha de treino' : 'Criar ficha de treino'}</h1>
+    <h1>{modelos ? (modeloId ? 'Editar modelo de ficha' : 'Criar modelo de ficha')
+      : (treinoId ? 'Editar ficha de treino' : 'Criar ficha de treino')}</h1>
     <form onSubmit={salvar}>
       <fieldset className={styles.form} disabled={salvando}>
-        <label>Nome do treino<input value={nome} onChange={e => setNome(e.target.value)} maxLength={255} required /></label>
+        {!modelos && !treinoId && <div className={styles.actions}>
+          {!opcoesModelo && <button type="button" disabled={buscandoModelos} onClick={() => void buscarModelos()}>
+            {buscandoModelos ? 'Buscando…' : 'Usar modelo'}
+          </button>}
+          {opcoesModelo?.length === 0 && <p>Nenhum modelo disponível.</p>}
+          {!!opcoesModelo?.length && <>
+            <label>Modelo de ficha<select value={selecionadoModelo} onChange={event => selecionarModelo(event.target.value)}>
+              <option value="">Selecione um modelo</option>
+              {opcoesModelo.map(modelo => <option key={modelo.id} value={modelo.id}>{modelo.nome} · {modelo.editavel ? 'particular' : 'geral'}</option>)}
+            </select></label>
+            <button type="button" disabled={!selecionadoModelo} onClick={carregarModelo}>Copiar para esta ficha</button>
+          </>}
+        </div>}
+        <label>{modelos ? 'Nome do modelo' : 'Nome do treino'}<input value={nome} onChange={e => setNome(e.target.value)} maxLength={255} required /></label>
         <DiasSemana valor={dias} mudar={setDias} />
         <label>Descrição geral (opcional)<textarea rows={3} value={descricao} onChange={e => setDescricao(e.target.value)} /></label>
 
@@ -177,29 +272,39 @@ function Editor({ alunoId, treinoId }: { alunoId: number; treinoId?: number }) {
               </div>
             </li>)}
           </ol>
+          {indisponiveis && <p>Há exercícios inativos ou indisponíveis. Remova-os para salvar.</p>}
+          <label>Buscar exercício<input type="search" value={buscaExercicio} onChange={event => {
+            setBuscaExercicio(event.target.value)
+            selecionar('')
+          }} /></label>
           <div className={styles.actions}>
             <label>Exercício do catálogo<select value={selecionado} onChange={e => selecionar(e.target.value)}>
               <option value="">Selecione um exercício</option>
-              {disponiveis.map(item => <option key={item.id} value={item.id}>{item.nome}</option>)}
+              {disponiveis.map(item => <option key={item.id} value={item.id}>{item.nome}{item.personalId == null ? '' : ' · particular'}</option>)}
             </select></label>
             <button type="button" disabled={!selecionado} onClick={adicionar}>Adicionar exercício</button>
           </div>
           {!disponiveis.length && <p>Nenhum exercício adicional disponível no catálogo.</p>}
         </section>
 
-        <label className={styles.status}><input type="checkbox" checked={ativo} onChange={e => setAtivo(e.target.checked)} />Treino ativo</label>
+        {!modelos && <label className={styles.status}><input type="checkbox" checked={ativo} onChange={e => setAtivo(e.target.checked)} />Treino ativo</label>}
         {erro && <p role="alert" className={styles.error}>{erro}</p>}
-        <button className={styles.save} type="submit">{salvando ? 'Salvando…' : 'Salvar treino completo'}</button>
+        <button className={styles.save} type="submit">{salvando ? 'Salvando…' : modelos ? 'Salvar modelo' : 'Salvar treino completo'}</button>
       </fieldset>
     </form>
   </section>
 }
 
-export default function PersonalFichaPage() {
-  const { alunoId, treinoId } = useParams()
+export default function PersonalFichaPage({ modelos }: { modelos?: string }) {
+  const { alunoId, treinoId, modeloId } = useParams()
   const aluno = Number(alunoId)
   const treino = treinoId ? Number(treinoId) : undefined
   const valido = (id: number) => Number.isSafeInteger(id) && id > 0
+  if (modelos) {
+    const modelo = modeloId === undefined ? undefined : Number(modeloId)
+    if (modelo !== undefined && !valido(modelo)) return <ErrorState message="Identificador de modelo inválido." />
+    return <Editor key={`${modelos}/${modelo}`} modelos={modelos} modeloId={modelo} />
+  }
   if (!valido(aluno) || (treino !== undefined && !valido(treino))) return <ErrorState message="Identificador de aluno ou treino inválido." />
   return <Editor key={`${aluno}/${treino}`} alunoId={aluno} treinoId={treino} />
 }
