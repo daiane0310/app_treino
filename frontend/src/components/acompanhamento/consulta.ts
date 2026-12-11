@@ -46,8 +46,13 @@ export function adicionarPeriodo(params: URLSearchParams, de: string, ate: strin
   }
 }
 
+export function formatarDuracao(segundos: number): string {
+  return [Math.floor(segundos / 3600), Math.floor(segundos / 60) % 60, segundos % 60]
+    .map(valor => String(valor).padStart(2, '0')).join(':')
+}
+
 export const statusExecucao = {
   EM_ANDAMENTO: 'Em andamento',
   CONCLUIDO: 'Concluído',
-  CANCELADO: 'Cancelado',
+  CANCELADO: 'Descartado',
 }

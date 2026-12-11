@@ -100,7 +100,7 @@ public class SecurityConfig {
                         .hasRole("ALUNO")
                         .requestMatchers(HttpMethod.PUT, "/execucoes/*/exercicios/*")
                         .hasRole("ALUNO")
-                        .requestMatchers(HttpMethod.POST, "/execucoes/*/finalizar")
+                        .requestMatchers(HttpMethod.POST, "/execucoes/*/finalizar", "/execucoes/*/descartar")
                         .hasRole("ALUNO")
                         .requestMatchers(HttpMethod.GET, "/execucoes/*")
                         .hasAnyRole("ADMIN", "PERSONAL", "ALUNO")

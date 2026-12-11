@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import ErrorState from '../feedback/ErrorState'
 import PageLoader from '../feedback/PageLoader'
 import type { ExecucaoExercicioResponse, ExecucaoTreinoDetalheResponse, ExecucaoTreinoResumoResponse } from '../../types/execucaoTreino'
-import { adicionarPeriodo, cargaBrasil, dataBrasil, statusExecucao, useConsulta, type Pagina } from './consulta'
+import { adicionarPeriodo, cargaBrasil, dataBrasil, formatarDuracao, statusExecucao, useConsulta, type Pagina } from './consulta'
 import s from './Acompanhamento.module.css'
 
 export function ListaSessoes({ itens, url }: {
@@ -13,7 +13,9 @@ export function ListaSessoes({ itens, url }: {
   return <ul className={s.list}>{itens.map(item =>
     <li className={`${s.card} ${s.row}`} key={item.id}>
       <div><strong>{item.treinoNome}</strong><br />
-        <time dateTime={item.iniciadoEm}>{dataBrasil(item.iniciadoEm)}</time> · {statusExecucao[item.status]}</div>
+        <time dateTime={item.iniciadoEm}>{dataBrasil(item.iniciadoEm)}</time> · {statusExecucao[item.status]}
+        {item.status === 'CONCLUIDO' && item.duracaoSegundos != null &&
+          <><br />Duração: {formatarDuracao(item.duracaoSegundos)}</>}</div>
       <Link className={s.button} to={url(item.id)} aria-label={`Ver detalhes de ${item.treinoNome} em ${dataBrasil(item.iniciadoEm)}`}>Ver detalhes</Link>
     </li>)}</ul>
 }
@@ -57,6 +59,8 @@ export function DetalheResultado({ id, voltar, textoVoltar = 'Voltar ao históri
     <Consulta estado={consulta}>{execucao => <>
       <header className={s.card}><h1>{execucao.treinoNome}</h1>
         <p>{statusExecucao[execucao.status]} · {dataBrasil(execucao.iniciadoEm)}</p>
+        {execucao.status === 'CONCLUIDO' && execucao.duracaoSegundos != null &&
+          <p>Duração: {formatarDuracao(execucao.duracaoSegundos)}</p>}
         {execucao.observacoes && <p>{execucao.observacoes}</p>}
       </header>
       <ResultadosDaSessao execucao={execucao} />

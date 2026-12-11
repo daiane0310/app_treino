@@ -66,6 +66,11 @@ public class ExecucaoTreino {
         this.status = StatusExecucaoTreino.CONCLUIDO;
     }
 
+    public void descartar(Instant descartadoEm) {
+        this.finalizadoEm = descartadoEm;
+        this.status = StatusExecucaoTreino.CANCELADO;
+    }
+
     public Long getId() {
         return id;
     }

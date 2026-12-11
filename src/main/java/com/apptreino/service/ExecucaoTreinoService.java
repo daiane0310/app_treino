@@ -181,6 +181,20 @@ public class ExecucaoTreinoService {
         return new ExecucaoTreinoResponse(execucao);
     }
 
+    @Transactional
+    public ExecucaoTreinoResponse descartarExecucao(Long execucaoId, Authentication authentication) {
+        Usuario aluno = buscarAlunoAutenticado(authentication);
+        // Exclusive session lock shared with finalization and held against result writes.
+        ExecucaoTreino execucao = execucaoTreinoRepository.findByIdForFinalizacao(execucaoId)
+                .orElseThrow(() -> new NoSuchElementException("Execução não encontrada"));
+        validarPropriedadeDoAluno(execucao, aluno);
+        if (execucao.getStatus() != StatusExecucaoTreino.CANCELADO) {
+            validarEmAndamento(execucao);
+            execucao.descartar(Instant.now());
+        }
+        return new ExecucaoTreinoResponse(execucao);
+    }
+
     @Transactional(readOnly = true)
     public List<ExecucaoTreinoResumoResponse> listarHistoricoProprio(
             Authentication authentication

@@ -6,6 +6,8 @@ import { getExecucao } from '../../services/execucaoTreinoService'
 import type { ExecucaoTreinoDetalheResponse } from '../../types/execucaoTreino'
 import { alunoError, parseAlunoResourceId } from './alunoUtils'
 import { ResultadosDaSessao } from '../../components/acompanhamento/Resultados'
+import { formatarDuracao, statusExecucao } from '../../components/acompanhamento/consulta'
+import CronometroTreino from './CronometroTreino'
 import ConfirmarFinalizacao from './ConfirmarFinalizacao'
 import ExecucaoSeriesForm from './ExecucaoSeriesForm'
 import styles from './Aluno.module.css'
@@ -28,18 +30,21 @@ export default function AlunoExecucaoPage() {
   if (id === null) return <ErrorState message="O identificador da execução é inválido." />
   if (error) return <ErrorState message={error} onRetry={() => setReload(value => value + 1)} />
   if (!data || data.id !== id) return <PageLoader />
-  const labels = { EM_ANDAMENTO: 'Em andamento', CONCLUIDO: 'Concluído', CANCELADO: 'Cancelado' }
   return <main className={styles.page}>
     <Link to={`/aluno/treinos/${data.treinoId}`}>Voltar ao treino</Link>
     <header className={styles.card}>
       <p className={styles.eyebrow}>Sessão de treino</p><h1>{data.treinoNome}</h1>
-      <span className={styles.active}>{labels[data.status]}</span>
+      <span className={data.status === 'CANCELADO' ? styles.inactive : styles.active}>{statusExecucao[data.status]}</span>
       <p>Início: <time dateTime={data.iniciadoEm}>{new Date(data.iniciadoEm).toLocaleString('pt-BR')}</time></p>
       {data.status === 'EM_ANDAMENTO'
-        ? <p>Consulte a prescrição e salve o que realizou em cada exercício.</p>
+        ? <p>Salve as séries realizadas antes de sair para retomá-las depois.</p>
         : <Link to="/aluno/historico">Abrir histórico</Link>}
+      {data.status === 'CONCLUIDO' && data.duracaoSegundos != null &&
+        <p>Duração: {formatarDuracao(data.duracaoSegundos)}</p>}
+      {data.status === 'CANCELADO' && <p role="status">Treino descartado. Você pode iniciar uma nova sessão.</p>}
       {conclusao === id && data.status === 'CONCLUIDO' && <p role="status">Treino concluído com sucesso.</p>}
     </header>
+    {data.status === 'EM_ANDAMENTO' && <CronometroTreino key={id} iniciadoEm={data.iniciadoEm} />}
     {data.status !== 'EM_ANDAMENTO' ? <ResultadosDaSessao execucao={data} /> :
     <section aria-labelledby="session-exercises"><h2 id="session-exercises">Exercícios da sessão</h2>
       {!data.exercicios.length && <p>Nenhum exercício nesta sessão.</p>}

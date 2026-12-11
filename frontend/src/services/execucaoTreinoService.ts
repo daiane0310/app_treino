@@ -22,6 +22,10 @@ export async function finalizarExecucao(id: number) {
   return (await api.post<ExecucaoTreinoResponse>(`/execucoes/${id}/finalizar`)).data
 }
 
+export async function descartarExecucao(id: number) {
+  return (await api.post<ExecucaoTreinoResponse>(`/execucoes/${id}/descartar`)).data
+}
+
 export async function getSessoesEmAndamento(treinoId?: number) {
   const params = new URLSearchParams({ status: 'EM_ANDAMENTO' })
   if (treinoId !== undefined) params.set('treino', String(treinoId))
