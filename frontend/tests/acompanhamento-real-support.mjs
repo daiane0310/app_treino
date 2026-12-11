@@ -1,3 +1,4 @@
+import { criarContaTeste } from './contas-real-support.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
@@ -39,9 +40,11 @@ export async function comApp(porta, pasta, teste) {
       return (await api('POST', '/auth/login', 200, undefined, { email, senha })).token
     }
 
+    const criarConta = (admin, dados) => criarContaTeste((method, path, status, body) => api(method, path, status, admin, body), dados)
+
     async function criarDados(prefixo) {
       const admin = await login('admin@example.test')
-      const criar = (nome, sufixo, tipo) => api('POST', '/usuarios', 201, admin, {
+      const criar = (nome, sufixo, tipo) => criarConta(admin, {
         nome, tipo, senha, email: `${prefixo}-${sufixo}@example.test`,
       })
       const aluno = await criar('Ana Martins', 'aluna', 'ALUNO')
@@ -105,7 +108,7 @@ export async function comApp(porta, pasta, teste) {
       }
     }
 
-    await teste({ api, criarDados, abrir, capturar })
+    await teste({ api, criarConta, criarDados, abrir, capturar })
   } finally {
     await browser?.close()
     await servidor.close()

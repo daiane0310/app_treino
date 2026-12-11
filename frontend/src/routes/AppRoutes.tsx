@@ -13,6 +13,7 @@ import AlunoTreinosPage from '../pages/aluno/AlunoTreinosPage'
 import AlunoTreinoPage from '../pages/aluno/AlunoTreinoPage'
 import AlunoExecucaoPage from '../pages/aluno/AlunoExecucaoPage'
 import LoginPage from '../pages/auth/LoginPage'
+import AcessoConta from '../pages/auth/AcessoConta'
 import ForbiddenPage from '../pages/errors/ForbiddenPage'
 import NotFoundPage from '../pages/errors/NotFoundPage'
 import PersonalAlunoPage from '../pages/personal/PersonalAlunoPage'
@@ -50,6 +51,10 @@ function AppRoutes() {
       <Route element={<PublicOnlyRoute />}>
         <Route path="/login" element={<LoginPage />} />
       </Route>
+
+      <Route path="/esqueci-minha-senha" element={<AcessoConta key="recuperacao" modo="recuperacao" />} />
+      <Route path="/primeiro-acesso" element={<AcessoConta key="convite" modo="primeiro-acesso" />} />
+      <Route path="/redefinir-senha" element={<AcessoConta key="redefinir" modo="redefinir-senha" />} />
 
       <Route element={<ProtectedRoute />}>
         <Route element={<RoleRoute roles={['PERSONAL']} />}>

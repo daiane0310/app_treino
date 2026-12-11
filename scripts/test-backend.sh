@@ -32,25 +32,43 @@ done
 "${docker_cmd[@]}" exec "$postgres" pg_isready -h 127.0.0.1 -p "$port" -U versao_test -d app_treino_versao_teste
 APP_TREINO_TEST_PG_PORT="$port" mvn -B "$@" clean verify
 
-# Um segundo banco vazio verifica a inicialização V1–V5 e a API pela rede.
+# Um segundo banco vazio verifica a inicialização V1–V6 e a API pela rede.
 "${docker_cmd[@]}" exec "$postgres" createdb -p "$port" -U versao_test app_treino_http_teste
 log=$(mktemp)
 midias_dir=$(mktemp -d)
 backend_pid=
+email_pid=
+email_port_file=$(mktemp)
 cleanup() {
   if [[ -n $backend_pid ]]; then
     kill "$backend_pid" 2>/dev/null || true
     wait "$backend_pid" 2>/dev/null || true
   fi
-  rm -f "$log"
+  if [[ -n $email_pid ]]; then
+    kill "$email_pid" 2>/dev/null || true
+    wait "$email_pid" 2>/dev/null || true
+  fi
+  rm -f "$log" "$email_port_file"
   rm -rf "$midias_dir"
   "${docker_cmd[@]}" rm -f "$postgres" >/dev/null
 }
 trap cleanup EXIT
+python3 scripts/test-email-simulado.py "$email_port_file" &
+email_pid=$!
+for ((attempt = 0; attempt < 40; attempt++)); do
+  [[ -s "$email_port_file" ]] && break
+  kill -0 "$email_pid"
+  sleep .1
+done
+export KADY_TEST_EMAIL_PORT
+KADY_TEST_EMAIL_PORT=$(cat "$email_port_file")
+[[ "$KADY_TEST_EMAIL_PORT" =~ ^[0-9]+$ ]]
 
 env -i PATH="$PATH" \
   DB_URL="jdbc:postgresql://127.0.0.1:$port/app_treino_http_teste?sslmode=disable" \
   DB_USERNAME=versao_test DB_PASSWORD='' JWT_SECRET="$(openssl rand -base64 48)" \
+  APP_CONTAS_EMAIL_PROVEDOR=simulado APP_CONTAS_EMAIL_ORIGEM="http://127.0.0.1:$KADY_TEST_EMAIL_PORT" \
+  APP_CONTAS_EMAIL_SIMULADOR="http://127.0.0.1:$KADY_TEST_EMAIL_PORT/emails" \
   APP_CORS_ALLOWED_ORIGINS=http://127.0.0.1 \
   APP_MEDIA_STORAGE=local APP_MEDIA_LOCAL_DIRECTORY="$midias_dir" \
   java -jar target/app-treino-0.0.1-SNAPSHOT.jar --server.address=127.0.0.1 --server.port=0 \

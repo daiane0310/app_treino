@@ -1,5 +1,5 @@
 import { isAxiosError } from 'axios'
-import type { TipoUsuario } from '../types/auth'
+import type { TipoUsuario, UsuarioMeResponse } from '../types/auth'
 import { api } from './api'
 
 export interface Pagina<T> {
@@ -47,13 +47,26 @@ export async function consultarAdmin<T>(url: string, signal: AbortSignal) {
   return (await api.get<T>(url, { signal })).data
 }
 
-export async function cadastrarUsuario(dados: {
-  nome: string
-  email: string
-  senha: string
-  tipo: Exclude<TipoUsuario, 'ADMIN'>
-}) {
+export type StatusConta = 'AGUARDANDO_ATIVACAO' | 'ATIVA' | 'DESATIVADA'
+export interface ContaResumo extends UsuarioMeResponse { status: StatusConta }
+export interface DadosConta { nome: string; email: string; cpf: string; nascimento: string }
+export interface Conta extends ContaResumo { cpf: string | null; nascimento: string | null }
+export interface AuditoriaConta { acao: string; administradorId: number; ocorridoEm: string }
+
+export async function cadastrarUsuario(dados: DadosConta & { tipo: TipoUsuario }) {
   await api.post('/usuarios', dados)
+}
+
+export async function editarConta(id: number, dados: DadosConta) {
+  return (await api.put<Conta>(`/admin/usuarios/${id}/conta`, dados)).data
+}
+
+export async function acaoConta(id: number, acao: 'ativar' | 'desativar' | 'convite') {
+  await api.post(`/admin/usuarios/${id}/${acao}`)
+}
+
+export async function redefinirSenhaConta(id: number, senha: string, confirmacao: string) {
+  await api.post(`/admin/usuarios/${id}/senha`, { senha, confirmacao })
 }
 
 export async function criarVinculo(personal: number, aluno: number) {

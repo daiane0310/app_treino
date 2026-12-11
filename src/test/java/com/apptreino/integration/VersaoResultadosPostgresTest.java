@@ -2,6 +2,12 @@ package com.apptreino.integration;
 
 import com.apptreino.repository.UsuarioRepository;
 import com.apptreino.security.JwtService;
+import com.apptreino.service.ContaEmail;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
+import static org.mockito.Mockito.when;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -33,6 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "app.cors.allowed-origins=http://127.0.0.1"
 })
 @AutoConfigureMockMvc
+@RecordApplicationEvents
 @EnabledIfEnvironmentVariable(named = "APP_TREINO_TEST_PG_PORT", matches = "[0-9]+")
 class VersaoResultadosPostgresTest {
     private static final String USER = "versao_test";
@@ -43,6 +50,13 @@ class VersaoResultadosPostgresTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired JwtService jwt;
     @Autowired UsuarioRepository usuarios;
+    @Autowired ApplicationEvents eventos;
+    @MockitoBean ContaEmail email;
+
+    @BeforeEach
+    void emailSimulado() {
+        when(email.configurado()).thenReturn(true);
+    }
 
     private static String url() {
         return "jdbc:postgresql://127.0.0.1:" + System.getenv("APP_TREINO_TEST_PG_PORT")
@@ -138,7 +152,7 @@ class VersaoResultadosPostgresTest {
     void cadastroConcorrenteDoMesmoEmailPreservaARestricaoDoBanco() throws Exception {
         String admin = token("admin@example.test");
         String cadastro = """
-                {"nome":"Nova Conta","email":"novo@example.test","senha":"senha-sintetica","tipo":"ALUNO"}
+                {"nome":"Nova Conta","email":"novo@example.test","cpf":"28625587887","nascimento":"2000-01-10","tipo":"ALUNO"}
                 """;
         var inicio = new CyclicBarrier(2);
         Callable<Integer> cadastrar = () -> {
@@ -162,7 +176,7 @@ class VersaoResultadosPostgresTest {
     void separaConflitoDeEmailDeOutrasViolacoesDeIntegridade() throws Exception {
         String admin = token("admin@example.test");
         String modelo = """
-                {"nome":"%s","email":"%s","senha":"senha-sintetica","tipo":"ALUNO"}
+                {"nome":"%s","email":"%s","cpf":"38477845875","nascimento":"2000-01-10","tipo":"ALUNO"}
                 """;
         jdbc.execute("""
                 ALTER TABLE usuarios
@@ -188,6 +202,51 @@ class VersaoResultadosPostgresTest {
                     "SELECT count(*) FROM usuarios WHERE email = 'email-livre@example.test'", Integer.class));
         } finally {
             jdbc.execute("ALTER TABLE usuarios DROP CONSTRAINT teste_nome_unico, DROP CONSTRAINT teste_nome_reservado");
+        }
+    }
+
+    @Test
+    void v6PreservaAsContasLegadasEOsHashes() {
+        assertEquals(5, jdbc.queryForObject("""
+                SELECT count(*) FROM usuarios
+                WHERE id <= 5 AND senha = 'teste' AND status = 'ATIVA'
+                  AND cpf IS NULL AND nascimento IS NULL AND versao_sessao = 0
+                """, Integer.class));
+    }
+
+    @Test
+    void conviteExpiradoNaoAtivaContaEReenvioFunciona() throws Exception {
+        String admin = token("admin@example.test");
+        var registro = http.perform(post("/usuarios").header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"nome":"Pessoa Teste","email":"convite@example.test","cpf":"68179199916",
+                                 "nascimento":"2000-01-10","tipo":"ALUNO"}
+                                """))
+                .andExpect(status().isCreated()).andReturn();
+        long id = new com.fasterxml.jackson.databind.ObjectMapper().readTree(registro.getResponse().getContentAsString())
+                .get("id").asLong();
+        String expirado = eventos.stream(ContaEmail.Mensagem.class).reduce((a, b) -> b).orElseThrow().token();
+        jdbc.update("UPDATE contas_links SET expira_em = NOW() - INTERVAL '1 second' WHERE usuario_id = ?", id);
+        String pedido = """
+                {"token":"%s","senha":"senha-conta-teste","confirmacao":"senha-conta-teste"}
+                """;
+        http.perform(post("/auth/primeiro-acesso").contentType(MediaType.APPLICATION_JSON).content(pedido.formatted(expirado)))
+                .andExpect(status().isBadRequest());
+        http.perform(post("/admin/usuarios/" + id + "/convite").header("Authorization", admin))
+                .andExpect(status().isAccepted());
+        String seguinte = eventos.stream(ContaEmail.Mensagem.class).reduce((a, b) -> b).orElseThrow().token();
+        assertNotEquals(expirado, seguinte);
+        var barreira = new CyclicBarrier(2);
+        Callable<Integer> ativar = () -> {
+            barreira.await(5, TimeUnit.SECONDS);
+            return http.perform(post("/auth/primeiro-acesso").contentType(MediaType.APPLICATION_JSON).content(pedido.formatted(seguinte)))
+                    .andReturn().getResponse().getStatus();
+        };
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var primeira = pool.submit(ativar);
+            var segunda = pool.submit(ativar);
+            assertEquals(List.of(200, 400), List.of(primeira.get(10, TimeUnit.SECONDS),
+                    segunda.get(10, TimeUnit.SECONDS)).stream().sorted().toList());
         }
     }
 

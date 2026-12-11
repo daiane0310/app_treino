@@ -2,7 +2,7 @@ package com.apptreino.service;
 
 import com.apptreino.dto.ExercicioResponse;
 import com.apptreino.dto.PaginaAdminResponse;
-import com.apptreino.dto.UsuarioMeResponse;
+import com.apptreino.dto.AdminUsuarioResumo;
 import com.apptreino.dto.VinculoPersonalAlunoResponse;
 import com.apptreino.model.TipoUsuario;
 import com.apptreino.model.Usuario;
@@ -36,13 +36,13 @@ public class AdminConsultaService {
                 usuarios.countByTipo(TipoUsuario.PERSONAL), vinculos.countByEncerradoEmIsNull());
     }
 
-    public PaginaAdminResponse<UsuarioMeResponse> usuarios(String busca, TipoUsuario tipo,
+    public PaginaAdminResponse<AdminUsuarioResumo> usuarios(String busca, TipoUsuario tipo,
                                                            boolean semVinculo, PageRequest pagina) {
         return new PaginaAdminResponse<>(usuarios.pesquisar(busca, tipo, semVinculo, pagina)
                 .map(AdminConsultaService::usuario));
     }
 
-    public UsuarioMeResponse usuario(long id) {
+    public AdminUsuarioResumo usuario(long id) {
         return usuarios.findById(id).map(AdminConsultaService::usuario)
                 .orElseThrow(() -> new NoSuchElementException("Usuário não encontrado"));
     }
@@ -55,7 +55,7 @@ public class AdminConsultaService {
         return new PaginaAdminResponse<>(exercicios.pesquisar(busca, ativo, pagina).map(ExercicioResponse::new));
     }
 
-    private static UsuarioMeResponse usuario(Usuario u) {
-        return new UsuarioMeResponse(u.getId(), u.getNome(), u.getEmail(), u.getTipo());
+    private static AdminUsuarioResumo usuario(Usuario u) {
+        return new AdminUsuarioResumo(u.getId(), u.getNome(), u.getEmail(), u.getTipo(), u.getStatus());
     }
 }

@@ -17,6 +17,12 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     @Query(value = "select * from usuarios where id = :id for no key update", nativeQuery = true)
     Optional<Usuario> findByIdForVinculo(Long id);
 
+    @Query("""
+            select u from Usuario u
+            where lower(trim(u.email)) = :email
+            """)
+    java.util.List<Usuario> buscarPorEmailNormalizado(String email, Pageable limite);
+
     long countByTipo(TipoUsuario tipo);
 
     @Query("""

@@ -38,6 +38,6 @@ class AdminConsultaServiceTest {
         var resultado = consulta.usuarios("conta", TipoUsuario.ALUNO, true, pagina);
         assertEquals(3, resultado.totalItens());
         assertEquals(1, resultado.pagina());
-        assertEquals(7L, resultado.itens().getFirst().getId());
+        assertEquals(7L, resultado.itens().getFirst().id());
     }
 }

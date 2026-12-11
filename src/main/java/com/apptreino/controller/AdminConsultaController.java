@@ -2,7 +2,7 @@ package com.apptreino.controller;
 
 import com.apptreino.dto.ExercicioResponse;
 import com.apptreino.dto.PaginaAdminResponse;
-import com.apptreino.dto.UsuarioMeResponse;
+import com.apptreino.dto.AdminUsuarioResumo;
 import com.apptreino.dto.VinculoPersonalAlunoResponse;
 import com.apptreino.model.TipoUsuario;
 import com.apptreino.service.AdminConsultaService;
@@ -35,7 +35,7 @@ public class AdminConsultaController {
     }
 
     @GetMapping("/usuarios")
-    public PaginaAdminResponse<UsuarioMeResponse> usuarios(
+    public PaginaAdminResponse<AdminUsuarioResumo> usuarios(
             @RequestParam(defaultValue = "") String busca, @RequestParam(required = false) TipoUsuario tipo,
             @RequestParam(defaultValue = "false") boolean semVinculo,
             @RequestParam(defaultValue = "0") int pagina, @RequestParam(defaultValue = "20") int tamanho) {
@@ -43,7 +43,7 @@ public class AdminConsultaController {
     }
 
     @GetMapping("/usuarios/{id}")
-    public UsuarioMeResponse usuario(@PathVariable long id) {
+    public AdminUsuarioResumo usuario(@PathVariable long id) {
         return consulta.usuario(id);
     }
 

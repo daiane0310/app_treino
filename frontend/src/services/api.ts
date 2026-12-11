@@ -6,11 +6,14 @@ import {
 } from '../utils/session'
 import { apiBaseUrl } from './apiBaseUrl'
 
-export const api = axios.create({
+const config = {
   baseURL: apiBaseUrl,
   timeout: 10_000,
   withCredentials: false,
-})
+}
+
+export const publicApi = axios.create(config)
+export const api = axios.create(config)
 
 api.interceptors.request.use((config) => {
   const token = getStoredToken()
