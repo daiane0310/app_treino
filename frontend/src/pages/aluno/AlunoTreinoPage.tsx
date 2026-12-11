@@ -4,7 +4,7 @@ import ErrorState from '../../components/feedback/ErrorState'
 import PageLoader from '../../components/feedback/PageLoader'
 import { getTreinoPorId } from '../../services/treinoService'
 import { getExerciciosDoTreino } from '../../services/treinoExercicioService'
-import { getMinhasExecucoes, iniciarExecucao } from '../../services/execucaoTreinoService'
+import { getSessoesEmAndamento, iniciarExecucao } from '../../services/execucaoTreinoService'
 import type { TreinoResponse } from '../../types/treino'
 import type { TreinoExercicioResponse } from '../../types/treinoExercicio'
 import { alunoError, parseAlunoResourceId } from './alunoUtils'
@@ -18,7 +18,7 @@ interface TreinoData {
 }
 
 async function buscarSessao(treinoId: number): Promise<number | null> {
-  const execucoes = await getMinhasExecucoes()
+  const execucoes = await getSessoesEmAndamento(treinoId)
   return execucoes.find(item => item.treinoId === treinoId && item.status === 'EM_ANDAMENTO')?.id ?? null
 }
 
@@ -112,7 +112,7 @@ function TreinoDetalhe({ id }: { id: number }) {
   if (!data) return <PageLoader />
   const { treino, exercicios, execucaoId } = data
   return <main className={styles.page}>
-    <Link to="/aluno">Voltar aos meus treinos</Link>
+    <Link to="/aluno/treinos">Voltar aos meus treinos</Link>
     <header className={styles.card}>
       <span className={treino.ativo ? styles.active : styles.inactive}>{treino.ativo ? 'Ativo' : 'Inativo'}</span>
       <h1>{treino.nome}</h1>

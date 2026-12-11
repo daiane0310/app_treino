@@ -40,3 +40,34 @@ export async function atualizarTreino(
   const response = await api.put<TreinoResponse>(`/treinos/${treinoId}`, request)
   return response.data
 }
+
+export async function excluirTreino(id: number) {
+  await api.delete(`/treinos/${id}`)
+}
+
+interface FichaTreino {
+  treino: TreinoResponse
+  exercicios: import('../types/treinoExercicio').TreinoExercicioResponse[]
+  versao: string
+}
+
+interface FichaRequest extends TreinoUpdateRequest {
+  versao?: string
+  exercicios: {
+    id?: number
+    exercicioId: number
+    observacoes: string | null
+    seriesPrescritas: import('../types/treinoExercicio').SeriePrescritaRequest[] | null
+  }[]
+}
+
+export async function getFicha(id: number): Promise<FichaTreino> {
+  return (await api.get<FichaTreino>(`/treinos/${id}/ficha`)).data
+}
+
+export async function salvarFicha(alunoId: number, id: number | undefined, request: FichaRequest): Promise<number> {
+  const response = id === undefined
+    ? await api.post<{ id: number }>(`/alunos/${alunoId}/fichas`, request)
+    : await api.put<{ id: number }>(`/treinos/${id}/ficha`, request)
+  return response.data.id
+}

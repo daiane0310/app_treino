@@ -1,0 +1,109 @@
+name: Validação do Kady
+
+on:
+  pull_request:
+    branches: [main, feature/versao-resultados]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Preparar Chromium para integração
+        working-directory: frontend
+        run: |
+          npm ci --include=dev
+          npx playwright install --with-deps chromium
+      - name: Executar testes simulados no Chromium
+        working-directory: frontend
+        run: npm run test:browser
+      - name: Compilar e testar com PostgreSQL descartável
+        env:
+          KADY_TEST_BROWSER: '1'
+        run: scripts/test-backend.sh
+      - name: Guardar capturas de materiais privados
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: kady-midias
+          path: target/midias-screenshots/
+          if-no-files-found: error
+      - name: Guardar screenshots administrativos
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: kady-area-administrativa
+          path: target/admin-screenshots/
+          if-no-files-found: error
+      - name: Guardar screenshots do acompanhamento
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: kady-acompanhamento
+          path: |
+            target/aluno-screenshots/
+            target/personal-screenshots/
+            target/fichas-screenshots/
+            target/catalogo-screenshots/
+            target/vinculos-screenshots/
+          if-no-files-found: ignore
+      - name: Validar a PWA no build de produção
+        working-directory: frontend
+        env:
+          VITE_API_URL: http://127.0.0.1:18093
+        run: |
+          npm run build
+          node tests/pwa-real.mjs
+      - name: Guardar capturas da PWA
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: kady-pwa
+          path: target/kady-pwa/
+          if-no-files-found: error
+      - name: Auditar dependências empacotadas
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mvn -B dependency:list -DincludeScope=runtime -DoutputFile=target/dependencies.txt
+          python3 scripts/audit-maven.py target/dependencies.txt
+      - name: Validar imagem Docker
+        run: |
+          docker build --tag kady-ci .
+          test "$(docker image inspect --format '{{.Config.User}}' kady-ci)" = '10001:10001'
+          docker run --rm --entrypoint java kady-ci -version
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --include=dev
+      - run: npm run lint
+      - run: npm run build
+        env:
+          VITE_API_URL: http://127.0.0.1:18093
+      - name: Auditar todas as dependências e bloquear avisos altos de produção
+        run: |
+          npm audit --audit-level=none
+          npm audit --omit=dev --audit-level=high

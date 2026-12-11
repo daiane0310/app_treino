@@ -7,9 +7,11 @@ import java.time.LocalDateTime;
 public class TreinoResponse {
 
     private final Long id;
+    private final Boolean editavel;
     private final String nome;
     private final String descricao;
     private final boolean ativo;
+    private final java.util.List<java.time.DayOfWeek> diasSemana;
     private final Long alunoId;
     private final String alunoNome;
     private final Long personalId;
@@ -18,10 +20,16 @@ public class TreinoResponse {
     private final LocalDateTime atualizadoEm;
 
     public TreinoResponse(Treino treino) {
+        this(treino, null);
+    }
+
+    public TreinoResponse(Treino treino, Boolean editavel) {
+        this.editavel = editavel;
         this.id = treino.getId();
         this.nome = treino.getNome();
         this.descricao = treino.getDescricao();
         this.ativo = treino.isAtivo();
+        this.diasSemana = treino.getDiasSemana();
         this.alunoId = treino.getAluno().getId();
         this.alunoNome = treino.getAluno().getNome();
         this.personalId = treino.getPersonal().getId();
@@ -29,6 +37,8 @@ public class TreinoResponse {
         this.criadoEm = treino.getCriadoEm();
         this.atualizadoEm = treino.getAtualizadoEm();
     }
+
+    public Boolean getEditavel() { return editavel; }
 
     public Long getId() {
         return id;
@@ -45,6 +55,8 @@ public class TreinoResponse {
     public boolean isAtivo() {
         return ativo;
     }
+
+    public java.util.List<java.time.DayOfWeek> getDiasSemana() { return diasSemana; }
 
     public Long getAlunoId() {
         return alunoId;

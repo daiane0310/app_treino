@@ -61,12 +61,14 @@ public class TreinoExercicioService {
             Authentication authentication
     ) {
         validarRequest(request);
+        SeriesPrescritasValidator.validar(request.getSeriesPrescritas());
 
         Usuario solicitante = buscarUsuarioAutenticado(authentication);
         Treino treino = buscarTreinoComLock(treinoId);
         validarAdministracaoDoTreino(solicitante, treino);
 
         Exercicio exercicio = exercicioRepository.findById(request.getExercicioId())
+                .filter(item -> item.getPersonalId() == null || item.getPersonalId().equals(treino.getPersonal().getId()))
                 .orElseThrow(() -> new NoSuchElementException("Exercício não encontrado"));
 
         if (!exercicio.isAtivo()) {
@@ -91,13 +93,14 @@ public class TreinoExercicioService {
                 treino,
                 exercicio,
                 request.getOrdem(),
-                request.getSeriesPlanejadas(),
-                normalizarTextoOpcional(request.getRepeticoesPlanejadas()),
-                request.getCargaPlanejada(),
+                request.getSeriesPrescritas().size(),
+                null,
+                null,
                 request.getObservacoes()
         );
 
         try {
+            treinoExercicio.atualizarSeries(request.getSeriesPrescritas());
             return new TreinoExercicioResponse(
                     treinoExercicioRepository.saveAndFlush(treinoExercicio)
             );
@@ -123,6 +126,14 @@ public class TreinoExercicioService {
 
         validarAdministracaoDoTreino(solicitante, treino);
         validarAtualizacao(request);
+        if (request.getSeriesPrescritas() == null) {
+            SeriesPrescritasValidator.validarQuantidadeMaxima(request.getSeriesPlanejadas());
+        }
+        if (request.getSeriesPrescritas() == null
+                && treinoExercicio.getFormatoPrescricao() == com.apptreino.model.FormatoPrescricao.POR_SERIE) {
+            throw new IllegalArgumentException("Envie a lista completa de séries prescritas");
+        }
+        if (request.getSeriesPrescritas() != null) SeriesPrescritasValidator.validar(request.getSeriesPrescritas());
 
         if (!request.getOrdem().equals(treinoExercicio.getOrdem())
                 && treinoExercicioRepository.existsByTreinoIdAndOrdemAndAtivoTrueAndIdNot(
@@ -135,11 +146,12 @@ public class TreinoExercicioService {
 
         treinoExercicio.atualizarPrescricao(
                 request.getOrdem(),
-                request.getSeriesPlanejadas(),
-                normalizarTextoOpcional(request.getRepeticoesPlanejadas()),
-                request.getCargaPlanejada(),
+                request.getSeriesPrescritas() != null ? request.getSeriesPrescritas().size() : request.getSeriesPlanejadas(),
+                request.getSeriesPrescritas() != null ? treinoExercicio.getRepeticoesPlanejadas() : normalizarTextoOpcional(request.getRepeticoesPlanejadas()),
+                request.getSeriesPrescritas() != null ? treinoExercicio.getCargaPlanejada() : request.getCargaPlanejada(),
                 request.getObservacoes()
         );
+        if (request.getSeriesPrescritas() != null) treinoExercicio.atualizarSeries(request.getSeriesPrescritas());
 
         try {
             return new TreinoExercicioResponse(
@@ -262,17 +274,12 @@ public class TreinoExercicioService {
     }
 
     private void validarAdministracaoDoTreino(Usuario solicitante, Treino treino) {
-        if (solicitante.getTipo() == TipoUsuario.ADMIN) {
-            return;
-        }
-
-        if (solicitante.getTipo() != TipoUsuario.PERSONAL
-                || !solicitante.getId().equals(treino.getPersonal().getId())
-                || !vinculoRepository.existsByPersonalIdAndAlunoId(
-                        solicitante.getId(),
-                        treino.getAluno().getId()
-                )) {
-            throw new AccessDeniedException("Treino não pertence ao personal autenticado");
+        boolean autorizado = solicitante.getTipo() == TipoUsuario.ADMIN
+                || (solicitante.getTipo() == TipoUsuario.PERSONAL
+                    && solicitante.getId().equals(treino.getPersonal().getId()));
+        if (!autorizado || vinculoRepository.bloquearVinculoAtual(treino.getAluno().getId())
+                .filter(treino::pertenceAoPeriodo).isEmpty()) {
+            throw new AccessDeniedException("A edição exige o período ativo da prescrição");
         }
     }
 
@@ -281,8 +288,8 @@ public class TreinoExercicioService {
             return;
         }
 
-        if (solicitante.getTipo() == TipoUsuario.PERSONAL) {
-            validarAdministracaoDoTreino(solicitante, treino);
+        if (solicitante.getTipo() == TipoUsuario.PERSONAL
+                && treinoRepository.podeConsultar(treino.getId(), solicitante.getId())) {
             return;
         }
 
@@ -295,6 +302,9 @@ public class TreinoExercicioService {
     }
 
     private void validarRequest(TreinoExercicioCreateRequest request) {
+        if (request == null) {
+            throw new IllegalArgumentException("Dados da prescrição são obrigatórios");
+        }
         if (request.getExercicioId() == null) {
             throw new IllegalArgumentException("Exercício é obrigatório");
         }

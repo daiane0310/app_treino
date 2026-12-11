@@ -4,20 +4,16 @@ import {
   getStoredToken,
   removeStoredToken,
 } from '../utils/session'
+import { apiBaseUrl } from './apiBaseUrl'
 
-const configuredApiUrl = import.meta.env.VITE_API_URL?.trim()
-
-if (!configuredApiUrl) {
-  throw new Error('A variável VITE_API_URL não foi configurada')
-}
-
-const baseURL = configuredApiUrl.replace(/\/+$/, '')
-
-export const api = axios.create({
-  baseURL,
+const config = {
+  baseURL: apiBaseUrl,
   timeout: 10_000,
   withCredentials: false,
-})
+}
+
+export const publicApi = axios.create(config)
+export const api = axios.create(config)
 
 api.interceptors.request.use((config) => {
   const token = getStoredToken()

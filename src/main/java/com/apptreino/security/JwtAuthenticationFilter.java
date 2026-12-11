@@ -1,6 +1,7 @@
 package com.apptreino.security;
 
-import com.apptreino.model.TipoUsuario;
+import com.apptreino.model.StatusConta;
+import com.apptreino.repository.UsuarioRepository;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
@@ -24,8 +25,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
 
-    public JwtAuthenticationFilter(JwtService jwtService) {
+    private final UsuarioRepository usuarios;
+
+    public JwtAuthenticationFilter(JwtService jwtService, UsuarioRepository usuarios) {
         this.jwtService = jwtService;
+        this.usuarios = usuarios;
     }
 
     @Override
@@ -47,18 +51,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             Claims claims = jwtService.validarEExtrairClaims(token);
 
             if (SecurityContextHolder.getContext().getAuthentication() == null) {
-                String email = claims.get("email", String.class);
-                String tipoClaim = claims.get("tipo", String.class);
-
-                if (email == null || tipoClaim == null) {
-                    throw new IllegalArgumentException("Claims obrigatórias ausentes");
+                Long usuarioId = claims.get("id", Long.class);
+                Long versao = claims.get("versaoSessao", Long.class);
+                if (usuarioId == null) {
+                    throw new IllegalArgumentException("Identificador de sessão ausente");
                 }
-
-                TipoUsuario tipo = TipoUsuario.valueOf(tipoClaim);
-                SimpleGrantedAuthority authority = new SimpleGrantedAuthority("ROLE_" + tipo.name());
-
-                UsernamePasswordAuthenticationToken authentication =
-                        new UsernamePasswordAuthenticationToken(email, null, List.of(authority));
+                var usuario = usuarios.findById(usuarioId)
+                        .filter(conta -> conta.getStatus() == StatusConta.ATIVA)
+                        .filter(conta -> conta.getVersaoSessao() == (versao == null ? 0 : versao))
+                        .orElseThrow(() -> new IllegalArgumentException("Sessão revogada"));
+                var authority = new SimpleGrantedAuthority("ROLE_" + usuario.getTipo().name());
+                var authentication = new UsernamePasswordAuthenticationToken(usuario.getEmail(), null, List.of(authority));
                 authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                 SecurityContextHolder.getContext().setAuthentication(authentication);
             }

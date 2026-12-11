@@ -32,6 +32,21 @@ public class Usuario {
     @Column(nullable = false)
     private TipoUsuario tipo;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 24)
+    private StatusConta status = StatusConta.ATIVA;
+
+    @Column(name = "versao_sessao", nullable = false)
+    private long versaoSessao;
+
+    public StatusConta getStatus() {
+        return status;
+    }
+
+    public long getVersaoSessao() {
+        return versaoSessao;
+    }
+
     public Usuario() {
     }
 

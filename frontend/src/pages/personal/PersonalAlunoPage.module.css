@@ -91,6 +91,8 @@
   color: var(--color-on-primary);
 }
 
+.createButton { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+
 .createButton:hover:not(:disabled),
 .submitButton:hover:not(:disabled) {
   background: var(--color-primary-strong);

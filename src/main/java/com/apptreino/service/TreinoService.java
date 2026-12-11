@@ -11,6 +11,7 @@ import com.apptreino.repository.TreinoRepository;
 import com.apptreino.repository.UsuarioRepository;
 import com.apptreino.repository.VinculoPersonalAlunoRepository;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +22,7 @@ import java.util.NoSuchElementException;
 @Service
 public class TreinoService {
 
+    private final JdbcTemplate jdbc;
     private final TreinoRepository treinoRepository;
     private final UsuarioRepository usuarioRepository;
     private final VinculoPersonalAlunoRepository vinculoRepository;
@@ -28,8 +30,9 @@ public class TreinoService {
     public TreinoService(
             TreinoRepository treinoRepository,
             UsuarioRepository usuarioRepository,
-            VinculoPersonalAlunoRepository vinculoRepository
+            VinculoPersonalAlunoRepository vinculoRepository, JdbcTemplate jdbc
     ) {
+        this.jdbc = jdbc;
         this.treinoRepository = treinoRepository;
         this.usuarioRepository = usuarioRepository;
         this.vinculoRepository = vinculoRepository;
@@ -45,7 +48,7 @@ public class TreinoService {
 
         Usuario solicitante = buscarUsuarioAutenticado(authentication);
         Usuario aluno = buscarAluno(alunoId);
-        VinculoPersonalAluno vinculo = vinculoRepository.findByAlunoId(alunoId)
+        VinculoPersonalAluno vinculo = vinculoRepository.bloquearVinculoAtual(alunoId)
                 .orElseThrow(() -> new IllegalStateException("Aluno não possui vínculo com um personal"));
 
         Usuario personal = definirPersonalDoTreino(solicitante, vinculo);
@@ -57,6 +60,8 @@ public class TreinoService {
                 request.isAtivo()
         );
 
+        treino.atribuirPeriodo(vinculo);
+        if (request.getDiasSemana() != null) treino.programarSemana(request.getDiasSemana());
         return new TreinoResponse(treinoRepository.save(treino));
     }
 
@@ -73,10 +78,13 @@ public class TreinoService {
         if (solicitante.getTipo() == TipoUsuario.ADMIN) {
             treinos = treinoRepository.findAllByAlunoId(alunoId);
         } else if (solicitante.getTipo() == TipoUsuario.PERSONAL) {
-            if (!vinculoRepository.existsByPersonalIdAndAlunoId(solicitante.getId(), alunoId)) {
+            if (!vinculoRepository.temVinculoHistorico(solicitante.getId(), alunoId)) {
                 throw new AccessDeniedException("Aluno não está vinculado ao personal autenticado");
             }
-            treinos = treinoRepository.findAllByPersonalIdAndAlunoId(solicitante.getId(), alunoId);
+            var atual = vinculoRepository.findByAlunoId(alunoId);
+            return treinoRepository.findAllByPersonalIdAndAlunoId(solicitante.getId(), alunoId).stream()
+                    .map(t -> new TreinoResponse(t, atual.filter(t::pertenceAoPeriodo).isPresent()))
+                    .toList();
         } else {
             throw new AccessDeniedException("Usuário sem permissão para consultar estes treinos");
         }
@@ -91,7 +99,7 @@ public class TreinoService {
             Authentication authentication
     ) {
         Usuario solicitante = buscarUsuarioAutenticado(authentication);
-        Treino treino = treinoRepository.findById(treinoId)
+        Treino treino = treinoRepository.findByIdForUpdate(treinoId)
                 .orElseThrow(() -> new NoSuchElementException("Treino não encontrado"));
 
         validarPermissaoDeEdicao(solicitante, treino);
@@ -102,7 +110,31 @@ public class TreinoService {
                 request.isAtivo()
         );
 
+        if (request.getDiasSemana() != null) treino.programarSemana(request.getDiasSemana());
         return new TreinoResponse(treinoRepository.saveAndFlush(treino));
+    }
+
+    @Transactional
+    public void excluirTreino(Long treinoId, Authentication authentication) {
+        Usuario solicitante = buscarUsuarioAutenticado(authentication);
+        if (solicitante.getTipo() != TipoUsuario.PERSONAL) {
+            throw new AccessDeniedException("Apenas o Personal pode excluir seus treinos");
+        }
+        // A criação de uma execução adquire o mesmo bloqueio no treino.
+        Treino treino = treinoRepository.findByIdForUpdate(treinoId)
+                .orElseThrow(() -> new NoSuchElementException("Treino não encontrado"));
+        validarPermissaoDeEdicao(solicitante, treino);
+        Boolean temHistorico = jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM execucoes_treino WHERE treino_id = ?)", Boolean.class, treinoId);
+        if (Boolean.TRUE.equals(temHistorico)) {
+            throw new IllegalStateException("Este treino tem execuções e não pode ser excluído. Você pode inativá-lo.");
+        }
+        jdbc.update("""
+                DELETE FROM series_prescritas WHERE treino_exercicio_id IN
+                (SELECT id FROM treino_exercicios WHERE treino_id = ?)
+                """, treinoId);
+        jdbc.update("DELETE FROM treino_exercicios WHERE treino_id = ?", treinoId);
+        treinoRepository.delete(treino);
     }
 
     @Transactional(readOnly = true)
@@ -112,6 +144,11 @@ public class TreinoService {
                 .orElseThrow(() -> new NoSuchElementException("Treino não encontrado"));
 
         validarPermissaoDeConsulta(solicitante, treino);
+        if (solicitante.getTipo() == TipoUsuario.PERSONAL) {
+            boolean editavel = vinculoRepository.findByAlunoId(treino.getAluno().getId())
+                    .filter(treino::pertenceAoPeriodo).isPresent();
+            return new TreinoResponse(treino, editavel);
+        }
         return new TreinoResponse(treino);
     }
 
@@ -123,7 +160,7 @@ public class TreinoService {
             throw new AccessDeniedException("Acesso permitido somente para ALUNO");
         }
 
-        return converterParaResponse(treinoRepository.findAllByAlunoId(aluno.getId()));
+        return converterParaResponse(treinoRepository.findAllByAlunoIdAndAtivoTrue(aluno.getId()));
     }
 
     private Usuario buscarUsuarioAutenticado(Authentication authentication) {
@@ -159,17 +196,12 @@ public class TreinoService {
     }
 
     private void validarPermissaoDeEdicao(Usuario solicitante, Treino treino) {
-        if (solicitante.getTipo() == TipoUsuario.ADMIN) {
-            return;
-        }
-
-        if (solicitante.getTipo() != TipoUsuario.PERSONAL
-                || !solicitante.getId().equals(treino.getPersonal().getId())
-                || !vinculoRepository.existsByPersonalIdAndAlunoId(
-                        solicitante.getId(),
-                        treino.getAluno().getId()
-                )) {
-            throw new AccessDeniedException("Treino não pertence ao personal autenticado");
+        boolean autorizado = solicitante.getTipo() == TipoUsuario.ADMIN
+                || (solicitante.getTipo() == TipoUsuario.PERSONAL
+                    && solicitante.getId().equals(treino.getPersonal().getId()));
+        if (!autorizado || vinculoRepository.bloquearVinculoAtual(treino.getAluno().getId())
+                .filter(treino::pertenceAoPeriodo).isEmpty()) {
+            throw new AccessDeniedException("A edição exige o período ativo da prescrição");
         }
     }
 
@@ -179,11 +211,7 @@ public class TreinoService {
         }
 
         if (solicitante.getTipo() == TipoUsuario.PERSONAL
-                && solicitante.getId().equals(treino.getPersonal().getId())
-                && vinculoRepository.existsByPersonalIdAndAlunoId(
-                        solicitante.getId(),
-                        treino.getAluno().getId()
-                )) {
+                && treinoRepository.podeConsultar(treino.getId(), solicitante.getId())) {
             return;
         }
 

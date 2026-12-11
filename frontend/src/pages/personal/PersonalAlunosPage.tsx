@@ -2,13 +2,15 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import EmptyState from '../../components/feedback/EmptyState'
 import ErrorState from '../../components/feedback/ErrorState'
-import { getMeusAlunos } from '../../services/alunoService'
+import { getAntigosAlunos, getMeusAlunos } from '../../services/alunoService'
 import type { AlunoResumoResponse } from '../../types/aluno'
 import { getErrorMessage } from '../../utils/getErrorMessage'
 import styles from './PersonalAlunosPage.module.css'
 
 function PersonalAlunosPage() {
+  const [busca, setBusca] = useState('')
   const [alunos, setAlunos] = useState<AlunoResumoResponse[]>([])
+  const [antigos, setAntigos] = useState<Pick<AlunoResumoResponse, 'id' | 'nome'>[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
@@ -21,9 +23,10 @@ function PersonalAlunosPage() {
       setErrorMessage(null)
 
       try {
-        const response = await getMeusAlunos()
+        const [response, anteriores] = await Promise.all([getMeusAlunos(), getAntigosAlunos()])
         if (isActive) {
           setAlunos(response)
+          setAntigos(anteriores)
         }
       } catch (error: unknown) {
         if (isActive) {
@@ -42,6 +45,9 @@ function PersonalAlunosPage() {
       isActive = false
     }
   }, [reloadKey])
+
+  const filtrados = alunos.filter(aluno => aluno.nome.toLocaleLowerCase('pt-BR')
+    .includes(busca.trim().toLocaleLowerCase('pt-BR')))
 
   return (
     <section className={styles.page}>
@@ -72,8 +78,18 @@ function PersonalAlunosPage() {
       )}
 
       {!isLoading && !errorMessage && alunos.length > 0 && (
+        <label className={styles.search}>Buscar aluno por nome
+          <input type="search" value={busca} onChange={e => setBusca(e.target.value)} />
+        </label>
+      )}
+
+      {!isLoading && !errorMessage && alunos.length > 0 && filtrados.length === 0 && (
+        <EmptyState title="Nenhum aluno encontrado" description="Confira o nome e tente outra pesquisa." />
+      )}
+
+      {!isLoading && !errorMessage && filtrados.length > 0 && (
         <ul className={styles.grid} aria-label="Alunos vinculados">
-          {alunos.map((aluno) => (
+          {filtrados.map((aluno) => (
             <li key={aluno.id} className={styles.card}>
               <span className={styles.avatar} aria-hidden="true">
                 {aluno.nome.trim().charAt(0).toUpperCase()}
@@ -88,6 +104,15 @@ function PersonalAlunosPage() {
             </li>
           ))}
         </ul>
+      )}
+      {!isLoading && !errorMessage && antigos.length > 0 && (
+        <section aria-labelledby="alunos-anteriores">
+          <h2 id="alunos-anteriores">Vínculos encerrados</h2>
+          <ul className={styles.grid}>{antigos.map(aluno => <li key={aluno.id} className={styles.card}>
+            <strong>{aluno.nome}</strong>
+            <Link className={styles.action} to={`/personal/alunos/${aluno.id}`}>Acompanhamento anterior</Link>
+          </li>)}</ul>
+        </section>
       )}
     </section>
   )

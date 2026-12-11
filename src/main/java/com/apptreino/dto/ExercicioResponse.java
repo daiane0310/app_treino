@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 public class ExercicioResponse {
 
     private final Long id;
+    private final Long personalId;
     private final String nome;
     private final String descricao;
     private final boolean ativo;
@@ -15,11 +16,16 @@ public class ExercicioResponse {
 
     public ExercicioResponse(Exercicio exercicio) {
         this.id = exercicio.getId();
+        this.personalId = exercicio.getPersonalId();
         this.nome = exercicio.getNome();
         this.descricao = exercicio.getDescricao();
         this.ativo = exercicio.isAtivo();
         this.criadoEm = exercicio.getCriadoEm();
         this.atualizadoEm = exercicio.getAtualizadoEm();
+    }
+
+    public Long getPersonalId() {
+        return personalId;
     }
 
     public Long getId() {

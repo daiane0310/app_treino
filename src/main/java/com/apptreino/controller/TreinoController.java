@@ -1,8 +1,11 @@
 package com.apptreino.controller;
 
+import com.apptreino.dto.FichaTreinoRequest;
+import com.apptreino.dto.FichaTreinoResponse;
 import com.apptreino.dto.TreinoCreateRequest;
 import com.apptreino.dto.TreinoResponse;
 import com.apptreino.dto.TreinoUpdateRequest;
+import com.apptreino.service.FichaTreinoService;
 import com.apptreino.service.TreinoService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -10,6 +13,8 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -25,8 +30,28 @@ public class TreinoController {
 
     private final TreinoService treinoService;
 
-    public TreinoController(TreinoService treinoService) {
+    private final FichaTreinoService fichas;
+
+    public TreinoController(TreinoService treinoService, FichaTreinoService fichas) {
         this.treinoService = treinoService;
+        this.fichas = fichas;
+    }
+
+    @PostMapping("/alunos/{alunoId}/fichas")
+    public ResponseEntity<Map<String, Long>> criarFicha(
+            @PathVariable Long alunoId, @RequestBody FichaTreinoRequest ficha, Authentication auth) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("id", fichas.criar(alunoId, ficha, auth)));
+    }
+
+    @GetMapping("/treinos/{treinoId}/ficha")
+    public FichaTreinoResponse consultarFicha(@PathVariable Long treinoId, Authentication auth) {
+        return fichas.consultar(treinoId, auth);
+    }
+
+    @PutMapping("/treinos/{treinoId}/ficha")
+    public Map<String, Long> atualizarFicha(
+            @PathVariable Long treinoId, @RequestBody FichaTreinoRequest ficha, Authentication auth) {
+        return Map.of("id", fichas.atualizar(treinoId, ficha, auth));
     }
 
     @PostMapping("/alunos/{alunoId}/treinos")
@@ -71,6 +96,17 @@ public class TreinoController {
             Authentication authentication
     ) {
         return ResponseEntity.ok(treinoService.buscarTreinoPorId(treinoId, authentication));
+    }
+
+    @DeleteMapping("/treinos/{treinoId}")
+    public ResponseEntity<Void> excluirTreino(@PathVariable Long treinoId, Authentication authentication) {
+        treinoService.excluirTreino(treinoId, authentication);
+        return ResponseEntity.noContent().build();
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Map<String, String>> tratarCorpoInvalido() {
+        return respostaErro(HttpStatus.BAD_REQUEST, "Confira os dados e os dias da semana informados");
     }
 
     @ExceptionHandler(NoSuchElementException.class)
