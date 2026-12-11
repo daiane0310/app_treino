@@ -410,6 +410,102 @@ class VersaoResultadosPostgresTest {
         conferirBanco(2, vencedor, "atualizado");
     }
 
+    @Test
+    void descartaSomenteSessaoDoAlunoEPreservaSnapshotResultadoEIndicadores() throws Exception {
+        String aluno = token("aluno@example.test");
+        String outro = token("outro@example.test");
+        String personal = token("personal@example.test");
+        String admin = token("admin@example.test");
+        jdbc.execute("""
+                INSERT INTO treinos (id,nome,aluno_id,personal_id,ativo,criado_em,atualizado_em)
+                    VALUES (930,'Treino para descartar',2,1,true,now(),now());
+                INSERT INTO treino_exercicios (id,treino_id,exercicio_id,ordem) VALUES (930,930,1,1);
+                INSERT INTO execucoes_treino (id,treino_id,aluno_id,treino_nome_snapshot,iniciado_em,status)
+                    VALUES (930,930,2,'Treino para descartar',now()-interval '1 hour','EM_ANDAMENTO'),
+                           (931,930,2,'Treino para descartar',now()-interval '1 hour','EM_ANDAMENTO'),
+                           (932,930,2,'Treino para descartar',now()-interval '1 hour','EM_ANDAMENTO');
+                INSERT INTO execucoes_exercicio (id,execucao_treino_id,treino_exercicio_id,exercicio_id_snapshot,
+                    exercicio_nome_snapshot,ordem_planejada) VALUES (930,930,930,1,'Supino',1), (932,932,930,1,'Supino',1);
+                INSERT INTO execucoes_series_prescritas
+                    (execucao_exercicio_id,numero_serie,repeticoes_planejadas,carga_planejada) VALUES (930,1,12,25);
+                """);
+        try {
+            String descartar = "/execucoes/930/descartar";
+            http.perform(post(descartar)).andExpect(status().isUnauthorized());
+            for (String proibido : List.of(outro, personal, admin)) {
+                http.perform(post(descartar).header("Authorization", proibido)).andExpect(status().isForbidden());
+            }
+            String resultado = "/execucoes/930/exercicios/930";
+            http.perform(put(resultado).header("Authorization", aluno).contentType(MediaType.APPLICATION_JSON)
+                    .content(payload(0, 14))).andExpect(status().isOk());
+            for (int tentativa = 0; tentativa < 2; tentativa++) {
+                http.perform(post(descartar).header("Authorization", aluno)).andExpect(status().isOk())
+                        .andExpect(jsonPath("$.status").value("CANCELADO"))
+                        .andExpect(jsonPath("$.duracaoSegundos").isEmpty());
+            }
+            http.perform(put(resultado).header("Authorization", aluno).contentType(MediaType.APPLICATION_JSON)
+                    .content(payload(1, 99))).andExpect(status().isConflict());
+            http.perform(post("/execucoes/930/finalizar").header("Authorization", aluno))
+                    .andExpect(status().isConflict());
+            http.perform(get("/execucoes/930").header("Authorization", aluno)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.exercicios[0].series[0].repeticoes").value(14))
+                    .andExpect(jsonPath("$.exercicios[0].seriesPrescritasSnapshot[0].repeticoesPlanejadas").value(12));
+            http.perform(get("/alunos/me/acompanhamento/evolucao").param("exercicio", "1")
+                    .header("Authorization", aluno)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.resultados.itens[?(@.execucaoId == 930)]").isEmpty());
+
+            var inicio = new CyclicBarrier(2);
+            try (var pool = Executors.newFixedThreadPool(2)) {
+                Callable<Integer> descarte = () -> executarSimultaneamente(inicio, aluno, "/execucoes/931/descartar");
+                Callable<Integer> fim = () -> executarSimultaneamente(inicio, aluno, "/execucoes/931/finalizar");
+                var primeira = pool.submit(descarte);
+                var segunda = pool.submit(fim);
+                assertEquals(List.of(200, 409), List.of(primeira.get(10, TimeUnit.SECONDS),
+                        segunda.get(10, TimeUnit.SECONDS)).stream().sorted().toList());
+                if (segunda.get() == 200) {
+                    assertTrue(jdbc.queryForObject("SELECT duracao_segundos FROM execucoes_treino WHERE id=931",
+                            Long.class) >= 3600);
+                }
+            }
+            var iniciarSalvamento = new CyclicBarrier(2);
+            try (var pool = Executors.newFixedThreadPool(2)) {
+                var descarte = pool.submit(() -> executarSimultaneamente(iniciarSalvamento, aluno, "/execucoes/932/descartar"));
+                var salvamento = pool.submit(() -> {
+                    iniciarSalvamento.await(5, TimeUnit.SECONDS);
+                    return http.perform(put("/execucoes/932/exercicios/932").header("Authorization", aluno)
+                                    .contentType(MediaType.APPLICATION_JSON).content(payload(0, 15)))
+                            .andReturn().getResponse().getStatus();
+                });
+                assertEquals(200, descarte.get(10, TimeUnit.SECONDS));
+                int status = salvamento.get(10, TimeUnit.SECONDS);
+                assertTrue(status == 200 || status == 409);
+                long gravacoes = status == 200 ? 1L : 0L;
+                assertEquals(gravacoes, jdbc.queryForObject(
+                        "SELECT versao_resultados FROM execucoes_exercicio WHERE id=932", Long.class));
+                assertEquals(gravacoes, jdbc.queryForObject(
+                        "SELECT count(*) FROM execucoes_series WHERE execucao_exercicio_id=932", Long.class));
+            }
+            http.perform(post("/treinos/930/execucoes").header("Authorization", aluno))
+                    .andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("EM_ANDAMENTO"));
+        } finally {
+            jdbc.execute("""
+                    DELETE FROM execucoes_series WHERE execucao_exercicio_id IN
+                        (SELECT x.id FROM execucoes_exercicio x JOIN execucoes_treino e ON e.id=x.execucao_treino_id WHERE e.treino_id=930);
+                    DELETE FROM execucoes_series_prescritas WHERE execucao_exercicio_id IN
+                        (SELECT x.id FROM execucoes_exercicio x JOIN execucoes_treino e ON e.id=x.execucao_treino_id WHERE e.treino_id=930);
+                    DELETE FROM execucoes_exercicio WHERE execucao_treino_id IN (SELECT id FROM execucoes_treino WHERE treino_id=930);
+                    DELETE FROM execucoes_treino WHERE treino_id=930;
+                    DELETE FROM treino_exercicios WHERE treino_id=930;
+                    DELETE FROM treinos WHERE id=930;
+                    """);
+        }
+    }
+
+    private int executarSimultaneamente(CyclicBarrier inicio, String aluno, String rota) throws Exception {
+        inicio.await(5, TimeUnit.SECONDS);
+        return http.perform(post(rota).header("Authorization", aluno)).andReturn().getResponse().getStatus();
+    }
+
     private void aguardarDuasAtualizacoesBloqueadas() throws InterruptedException {
         long limite = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         do {

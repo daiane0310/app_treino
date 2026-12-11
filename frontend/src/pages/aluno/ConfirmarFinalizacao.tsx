@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { finalizarExecucao, getExecucao } from '../../services/execucaoTreinoService'
+import { Link } from 'react-router-dom'
+import { descartarExecucao, finalizarExecucao, getExecucao } from '../../services/execucaoTreinoService'
 import type { ExecucaoTreinoDetalheResponse, ExecucaoTreinoResponse } from '../../types/execucaoTreino'
 import { ResultadosDaSessao } from '../../components/acompanhamento/Resultados'
 import { alunoError } from './alunoUtils'
@@ -9,6 +10,7 @@ export default function ConfirmarFinalizacao({ id, concluido }: {
   id: number; concluido: (dados: ExecucaoTreinoResponse) => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const descarte = useRef<HTMLDialogElement>(null)
   const ocupado = useRef(false)
   const [busy, setBusy] = useState(false)
   const [erro, setErro] = useState('')
@@ -43,25 +45,32 @@ export default function ConfirmarFinalizacao({ id, concluido }: {
     })
   }
 
-  function finalizar() {
+  function encerrar(acao: () => Promise<ExecucaoTreinoResponse>, modal: HTMLDialogElement | null) {
     void operar(async () => {
       let sessao
       try {
-        sessao = await finalizarExecucao(id)
-      } catch (erroFinalizacao) {
-        // Uma falha no transporte pode ocorrer depois de o servidor gravar a conclusão.
+        sessao = await acao()
+      } catch (erroEncerramento) {
+        // Uma falha no transporte pode ocorrer depois de o servidor encerrar a sessão.
         let statusAtual: ExecucaoTreinoDetalheResponse | undefined
         try { statusAtual = await getExecucao(id) } catch { /* Estado ainda desconhecido. */ }
-        if (!statusAtual || statusAtual.status === 'EM_ANDAMENTO') throw erroFinalizacao
+        if (!statusAtual || statusAtual.status === 'EM_ANDAMENTO') throw erroEncerramento
         sessao = statusAtual
       }
-      dialog.current?.close()
+      modal?.close()
       concluido(sessao)
     })
   }
 
   return <>
-    <button type="button" className={s.primary} disabled={busy} onClick={confirmar}>Finalizar treino</button>
+    <div className={s.actions}>
+      <button type="button" className={s.primary} disabled={busy} onClick={confirmar}>Finalizar treino</button>
+      <Link className={s.button} to="/aluno/treinos">Sair e continuar depois</Link>
+      <button type="button" className={s.button} disabled={busy} onClick={() => {
+        setErro('')
+        descarte.current?.showModal()
+      }}>Descartar treino</button>
+    </div>
     <dialog ref={dialog} className={s.dialog} aria-labelledby="finalizar-titulo"
       onCancel={event => { if (ocupado.current) event.preventDefault() }}>
       <h2 id="finalizar-titulo">Confirmar finalização</h2>
@@ -70,7 +79,18 @@ export default function ConfirmarFinalizacao({ id, concluido }: {
       {resumo ? <ResultadosDaSessao execucao={resumo} /> : busy && <p role="status">Carregando resultados…</p>}
       <div className={s.actions}>
         <button type="button" className={s.button} disabled={busy} onClick={() => dialog.current?.close()}>Voltar</button>
-        <button type="button" className={s.primary} disabled={busy || !resumo} onClick={finalizar}>Confirmar e finalizar</button>
+        <button type="button" className={s.primary} disabled={busy || !resumo} onClick={() => encerrar(() => finalizarExecucao(id), dialog.current)}>Confirmar e finalizar</button>
+      </div>
+    </dialog>
+    <dialog ref={descarte} className={s.dialog} aria-labelledby="descartar-titulo"
+      onCancel={event => { if (ocupado.current) event.preventDefault() }}>
+      <h2 id="descartar-titulo">Descartar esta sessão?</h2>
+      <p>A sessão será encerrada e ficará fora dos indicadores de treino. Você poderá iniciar outra sessão.</p>
+      {erro && <p className={s.error} role="alert">{erro}</p>}
+      <div className={s.actions}>
+        <button type="button" className={s.button} disabled={busy} onClick={() => descarte.current?.close()}>Voltar</button>
+        <button type="button" className={s.primary} disabled={busy}
+          onClick={() => encerrar(() => descartarExecucao(id), descarte.current)}>Confirmar descarte</button>
       </div>
     </dialog>
   </>

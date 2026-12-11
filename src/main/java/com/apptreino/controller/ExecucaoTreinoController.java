@@ -66,6 +66,14 @@ public class ExecucaoTreinoController {
         );
     }
 
+    @PostMapping("/execucoes/{execucaoId}/descartar")
+    public ResponseEntity<ExecucaoTreinoResponse> descartarExecucao(
+            @PathVariable Long execucaoId,
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(execucaoTreinoService.descartarExecucao(execucaoId, authentication));
+    }
+
     @GetMapping("/execucoes/{execucaoId}")
     public ResponseEntity<ExecucaoTreinoDetalheResponse> detalharExecucao(
             @PathVariable Long execucaoId,

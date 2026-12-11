@@ -18,7 +18,10 @@ await comApp(process.argv[2], 'aluno-screenshots', async ({ api, abrir, capturar
       await p.getByRole('button', { name: 'Finalizar treino', exact: true }).click()
       await p.getByRole('dialog').getByText('Realizado: 11 reps', { exact: false }).waitFor()
     },
-    historico: p => p.getByRole('link', { name: /Ver detalhes de Treino de pernas/ }).first().waitFor(),
+    historico: async p => {
+      await p.getByRole('link', { name: /Ver detalhes de Treino de pernas/ }).first().waitFor()
+      await p.getByText(/Duração: \d+:\d+:\d+/).first().waitFor()
+    },
     detalhe: p => p.getByText('Realizado: 11 reps', { exact: false }).waitFor(),
     evolucao: async p => {
       await p.getByRole('combobox', { name: 'Exercício' }).selectOption(String(exercicio.id))
@@ -68,5 +71,34 @@ await comApp(process.argv[2], 'aluno-screenshots', async ({ api, abrir, capturar
   const evolucao = await api('GET', `/alunos/me/acompanhamento/evolucao?exercicio=${exercicio.id}`, 200, tokenAluno)
   assert.equal(evolucao.concluidos, 3)
   assert.equal(evolucao.resultados.itens.length, 3)
+  const outraSessao = await registrar({ finalizar: false })
+  const inicio = Date.parse(outraSessao.iniciadoEm)
+  await page.clock.setFixedTime(new Date(inicio + 65_000))
+  await page.goto(`/aluno/execucoes/${outraSessao.id}`)
+  const cronometro = page.getByRole('timer', { name: 'Tempo de treino' })
+  await cronometro.waitFor()
+  assert.equal(await cronometro.textContent(), '00:01:05')
+  await page.getByRole('link', { name: 'Sair e continuar depois' }).click()
+  await page.getByRole('link', { name: 'Continuar treino', exact: true }).click()
+  await page.clock.setFixedTime(new Date(inicio + 3_661_000))
+  await page.reload()
+  await cronometro.waitFor()
+  assert.equal(await cronometro.textContent(), '01:01:01')
+  await page.getByRole('button', { name: 'Descartar treino', exact: true }).click()
+  const descarte = page.getByRole('dialog', { name: 'Descartar esta sessão?' })
+  await descarte.getByRole('button', { name: 'Voltar' }).click()
+  await cronometro.waitFor()
+  await capturar(page, [['descarte', `/aluno/execucoes/${outraSessao.id}`, async p => {
+    await p.getByRole('button', { name: 'Descartar treino', exact: true }).click()
+    await descarte.waitFor()
+  }]])
+  await descarte.getByRole('button', { name: 'Confirmar descarte' }).click()
+  await page.getByText('Treino descartado. Você pode iniciar uma nova sessão.').waitFor()
+  assert.equal(await cronometro.count(), 0)
+  const depois = await api('GET', `/alunos/me/acompanhamento/evolucao?exercicio=${exercicio.id}`, 200, tokenAluno)
+  assert.deepEqual(depois, evolucao)
+  await page.getByRole('link', { name: 'Voltar ao treino' }).click()
+  await page.getByRole('button', { name: 'Iniciar treino' }).click()
+  await cronometro.waitFor()
   await page.close()
 })

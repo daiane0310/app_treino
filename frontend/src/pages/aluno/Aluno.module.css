@@ -68,3 +68,20 @@
 @media (min-width: 75rem) {
   .schedule { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+.timer {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-primary-strong);
+}
+.timer strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
