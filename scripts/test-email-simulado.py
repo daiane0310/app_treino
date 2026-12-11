@@ -15,12 +15,33 @@ class Simulador(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
 
-    def do_POST(self):
+    def corpo(self):
+        limite = 8192
+        if self.headers.get("Transfer-Encoding", "").lower() == "chunked":
+            resultado = bytearray()
+            while True:
+                tamanho = int(self.rfile.readline(80).split(b";", 1)[0], 16)
+                if tamanho == 0:
+                    return bytes(resultado)
+                if tamanho < 0 or len(resultado) + tamanho > limite:
+                    raise ValueError("Tamanho inválido")
+                resultado.extend(self.rfile.read(tamanho))
+                if self.rfile.read(2) != b"\r\n":
+                    raise ValueError("Chunk incompleto")
         tamanho = int(self.headers.get("Content-Length", "0"))
-        if self.path != "/emails" or not 1 <= tamanho <= 8192:
+        if not 1 <= tamanho <= limite:
+            raise ValueError("Tamanho inválido")
+        return self.rfile.read(tamanho)
+
+    def do_POST(self):
+        if self.path != "/emails":
+            self.send_error(404)
+            return
+        try:
+            dados = json.loads(self.corpo())
+        except ValueError:
             self.send_error(400)
             return
-        dados = json.loads(self.rfile.read(tamanho))
         endereco = dados["to"][0]
         if not endereco.endswith("@example.test"):
             self.send_error(400)
