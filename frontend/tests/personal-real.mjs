@@ -8,7 +8,7 @@ await comApp(process.argv[2], 'personal-screenshots', async ({ api, abrir, captu
   const artigo = '/personal/alunos/' + aluno.id
   const viewTreino = `${artigo}/treinos/${treino.id}`
   const page = await abrir(personal.email, '/personal')
-  const editar = p => p.getByRole('button', { name: 'Editar', exact: true }).click()
+  const editar = p => p.getByRole('link', { name: 'Editar ficha', exact: true }).click()
   const def = {
     inicio: p => p.getByText('Alunos com treino ativo', { exact: true }).waitFor(),
     alunos: p => p.getByRole('link', { name: 'Ver aluno', exact: true }).waitFor(),
@@ -16,6 +16,7 @@ await comApp(process.argv[2], 'personal-screenshots', async ({ api, abrir, captu
     treino: p => p.getByRole('heading', { name: 'Treino de pernas', exact: true }).waitFor(),
     series: async p => {
       await editar(p)
+      await p.locator('summary').click()
       await p.getByLabel('Repetições prescritas série 1').waitFor()
     },
     historico: p => p.getByRole('link', { name: /Ver detalhes de Treino de pernas/ }).first().waitFor(),
@@ -30,7 +31,8 @@ await comApp(process.argv[2], 'personal-screenshots', async ({ api, abrir, captu
     ['aluno', artigo, def.aluno],
     ['prescricao', viewTreino, def.treino],
     ['programacao', viewTreino, async p => {
-      await p.getByRole('button', { name: 'Editar treino', exact: true }).click()
+      assert.equal(await p.getByRole('button', { name: 'Editar treino', exact: true }).count(), 0)
+      await editar(p)
       assert(await p.getByRole('checkbox', { name: 'Segunda-feira' }).isChecked())
       assert(await p.getByRole('checkbox', { name: 'Sexta-feira' }).isChecked())
     }],
@@ -52,10 +54,16 @@ await comApp(process.argv[2], 'personal-screenshots', async ({ api, abrir, captu
   await page.getByText('Prescrito: 12 reps', { exact: false }).waitFor()
   await page.goto(viewTreino)
   await editar(page)
+  await page.locator('summary').click()
   await page.getByLabel('Repetições prescritas série 1').fill('14')
-  const salvo = page.waitForResponse(r => r.request().method() === 'PUT' && /\/exercicios\/\d+$/.test(new URL(r.url()).pathname))
-  await page.getByRole('button', { name: 'Salvar', exact: true }).click()
+  const salvo = page.waitForResponse(r => r.request().method() === 'PUT' && /\/treinos\/\d+\/ficha$/.test(new URL(r.url()).pathname))
+  await page.getByRole('button', { name: 'Salvar treino completo', exact: true }).click()
   assert.equal((await salvo).status(), 200)
+  await page.waitForURL(url => url.pathname === viewTreino)
+  await page.getByText('Série 1: 14 reps', { exact: false }).waitFor()
+  page.once('dialog', dialog => dialog.accept())
+  await page.getByRole('button', { name: 'Excluir treino' }).click()
+  await page.getByRole('alert').getByText(/tem execuções e não pode ser excluído/).waitFor()
   await page.goto(`/personal/resultados/${antiga.id}`)
   await page.getByText('Prescrito: 12 reps', { exact: false }).waitFor()
   await page.getByText('Realizado: 11 reps', { exact: false }).waitFor()

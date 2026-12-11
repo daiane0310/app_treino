@@ -1,0 +1,22 @@
+# Publicação conjunta do Kady em teste
+
+Base publicada para a revisão: `4945af4d0d9bf123d7ba0a69d5055c38153e8d3b`. A validação conjunta deve usar um único SHA em todos os serviços. A publicação depende de autorização separada.
+
+## Preparação e recuperação
+
+1. Fixe o SHA combinado que passou no GitHub Actions. Confirme a imagem atual de `kady-backend-teste` no Northflank e a publicação atual de `app-treino-teste` na Vercel para poder revertê-las.
+2. Identifique a branch `teste-northflank` no Neon, confirme a V5 e o ponto de recuperação imediatamente anterior à publicação. Em cópia descartável, valide a atualização a partir da V5 com contas, senhas, vínculos, prescrições e execuções representativos.
+3. Confirme os segredos do ambiente de teste no painel da plataforma. Mantenha credenciais distintas para banco, autenticação, e-mail e armazenamento. Use o endereço de teste da Vercel para CORS, primeiro acesso e recuperação de senha. A configuração simulada atende aos testes automatizados. A ativação de provedores depende de decisão e credenciais próprias.
+4. Após autorização para publicação e para migrations remotas, atualize primeiro o backend de teste no Northflank. As migrations pendentes são aplicadas pelo Flyway na inicialização. Verifique o histórico e a saúde da API antes de atualizar o frontend.
+5. Vincule uma cópia isolada do mesmo SHA a `app-treino-teste` na Vercel. Verifique Node.js 24 e `VITE_API_URL` no ambiente Production do projeto de teste. Publique manualmente no endereço de teste e confira login, edição da ficha, execução, PWA e isolamento entre perfis. Use contas e arquivos fictícios.
+6. Em caso de falha, interrompa a publicação. Restaure primeiro o frontend anterior. Antes de restaurar o backend anterior, verifique sua compatibilidade com o esquema resultante. Para recuperação do banco, restaure o ponto aprovado em uma branch isolada e compare dados e histórico antes de autorizar qualquer troca de conexão.
+
+## Decisões de vínculo a aprovar
+
+- **Sessão iniciada antes e concluída após o encerramento.** Proposta: o Aluno mantém a sessão e seu histórico integral. O Personal anterior fica sem acesso à sessão inteira, pois as séries realizadas não guardam um histórico de alterações com horário que permita separar os resultados de cada período.
+- **Vínculo incorreto com histórico.** Proposta: preservar a autoria e os relacionamentos originais. Corrigir o acompanhamento futuro com uma transferência auditada. Tratar eventual correção do histórico caso a caso, com prova da associação e aprovação explícita. Não retrodatamos períodos nem reatribuímos snapshots automaticamente.
+
+## Fornecedores para avaliação
+
+- **E-mail.** Comparar Resend por API e Brevo por API ou SMTP. Confirmar domínio verificado, SPF/DKIM/DMARC, cotas e retenção de logs. Para um piloto abaixo da franquia e com domínio existente, orçamento inicial de US$ 0/mês para envio. Confirmar preços vigentes antes de contratar. [Resend](https://resend.com/pricing) · [Brevo](https://www.brevo.com/pricing/)
+- **Mídia privada.** Comparar R2, com API compatível com S3 e cobrança por armazenamento/operações, e Supabase Storage, com cobrança que também depende do tráfego e do plano. Para dimensionar o piloto, propor até 5 MiB por imagem e 25 MiB por vídeo, com vídeos de até 60 segundos como regra de uso. Cem vídeos no limite ocupam aproximadamente 2,44 GiB, antes de imagens ou versões. O custo pode ser US$ 0 dentro da franquia escolhida. Conferir armazenamento, operações, tráfego e retenção antes de configurar. [R2](https://developers.cloudflare.com/r2/pricing/) · [Supabase](https://supabase.com/pricing)
