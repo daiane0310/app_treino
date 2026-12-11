@@ -60,7 +60,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/auth/teste-admin").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/usuarios/me")
                         .hasAnyRole("ADMIN", "PERSONAL", "ALUNO")
-                        .requestMatchers(HttpMethod.GET, "/personais/me/alunos", "/personais/me/resumo")
+                        .requestMatchers(HttpMethod.GET, "/personais/me/alunos", "/personais/me/antigos-alunos", "/personais/me/resumo")
                         .hasRole("PERSONAL")
                         .requestMatchers(HttpMethod.POST, "/personais/*/alunos/*").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/alunos/*/treinos", "/alunos/*/fichas")

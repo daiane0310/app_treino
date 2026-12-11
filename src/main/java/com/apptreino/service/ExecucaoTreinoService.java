@@ -197,7 +197,7 @@ public class ExecucaoTreinoService {
         Usuario solicitante = buscarUsuarioAutenticado(authentication);
         if (solicitante.getTipo() != TipoUsuario.ADMIN
                 && (solicitante.getTipo() != TipoUsuario.PERSONAL
-                    || !vinculoRepository.existsByPersonalIdAndAlunoId(solicitante.getId(), alunoId))) {
+                    || !vinculoRepository.temVinculoHistorico(solicitante.getId(), alunoId))) {
             throw new AccessDeniedException("Personal não possui vínculo com o aluno informado");
         }
 
@@ -264,11 +264,7 @@ public class ExecucaoTreinoService {
         }
 
         return solicitante.getTipo() == TipoUsuario.PERSONAL
-                && execucao.getTreino().getPersonal().getId().equals(solicitante.getId())
-                && vinculoRepository.findByAlunoId(alunoId)
-                        .filter(vinculo -> vinculo.getPersonal().getId().equals(solicitante.getId()))
-                        .map(vinculo -> !execucao.getTreino().getCriadoEm().isBefore(vinculo.getCriadoEm()))
-                        .orElse(false);
+                && execucaoTreinoRepository.podeConsultarComoPersonal(execucao.getId(), solicitante.getId());
     }
 
     private Usuario buscarAlunoAutenticado(Authentication authentication) {

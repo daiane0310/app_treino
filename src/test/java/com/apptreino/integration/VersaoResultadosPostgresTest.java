@@ -70,6 +70,8 @@ class VersaoResultadosPostgresTest {
             Flyway.configure().dataSource(url(), USER, "").target("3").load().migrate();
             sql.execute("""
                     ALTER TABLE usuarios RENAME CONSTRAINT ukkfsp0s1tflm1cwlj8idhqsad0 TO usuarios_email_key;
+                    ALTER TABLE vinculos_personal_aluno RENAME CONSTRAINT ukbp9ow5rgag2m3asi0gktnw1kd
+                        TO "Regra legada aluno único";
                     INSERT INTO usuarios (nome,email,senha,tipo) VALUES
                         ('Personal','personal@example.test','teste','PERSONAL'),
                         ('Aluno','aluno@example.test','teste','ALUNO'),
@@ -353,8 +355,11 @@ class VersaoResultadosPostgresTest {
     void migraLegadoEImpedePerdaDeResultadosConcorrentes() throws Exception {
         String aluno = token("aluno@example.test");
         String outro = token("outro@example.test");
-        assertEquals(List.of("1", "2", "3", "4", "5"), jdbc.queryForList(
-                "SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank", String.class));
+        assertEquals(List.of("1", "2", "3", "4", "5", "10"), jdbc.queryForList(
+                """
+                SELECT version FROM flyway_schema_history
+                WHERE success AND version IN ('1', '2', '3', '4', '5', '10') ORDER BY installed_rank
+                """, String.class));
         http.perform(get("/execucoes/1").header("Authorization", aluno))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.exercicios[0].versaoResultados").value(0))
@@ -408,6 +413,102 @@ class VersaoResultadosPostgresTest {
         }
         assertEquals(409, salvar(aluno, payload(2, 99)).getResponse().getStatus());
         conferirBanco(2, vencedor, "atualizado");
+    }
+
+    @Test
+    void transfereSemExporResultadosDeOutroPeriodoEProtegeCorrecoesComHistorico() throws Exception {
+        Long idAluno = jdbc.queryForObject("""
+                INSERT INTO usuarios (nome,email,senha,tipo)
+                VALUES ('Aluno de transferência','transferencia@example.test','teste','ALUNO') RETURNING id
+                """, Long.class);
+        String aluno = token("transferencia@example.test");
+        String admin = token("admin@example.test");
+        String anterior = token("personal@example.test");
+        String novo = token("personal2@example.test");
+        http.perform(post("/personais/1/alunos/{id}", idAluno)
+                .header("Authorization", admin)).andExpect(status().isCreated());
+        Long periodo = jdbc.queryForObject("""
+                SELECT id FROM vinculos_personal_aluno WHERE aluno_id = ? AND encerrado_em IS NULL
+                """, Long.class, idAluno);
+        String nome = "{\"nome\":\"Treino do período\",\"ativo\":true}";
+        http.perform(post("/alunos/{id}/treinos", idAluno).header("Authorization", anterior)
+                .contentType(MediaType.APPLICATION_JSON).content(nome)).andExpect(status().isCreated());
+
+        Long treino = jdbc.queryForObject("""
+                SELECT id FROM treinos WHERE vinculo_periodo_id = ?
+                """, Long.class, periodo);
+        String base = "/treinos/" + treino;
+        http.perform(post(base + "/exercicios").header("Authorization", anterior)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"exercicioId":1,"ordem":1,"seriesPrescritas":[{"numeroSerie":1,"repeticoes":10,"carga":11}]}
+                        """)).andExpect(status().isCreated());
+
+        http.perform(post(base + "/execucoes").header("Authorization", aluno)).andExpect(status().isCreated());
+        Long concluida = jdbc.queryForObject("SELECT max(id) FROM execucoes_treino WHERE treino_id = ?", Long.class, treino);
+        http.perform(post("/execucoes/{id}/finalizar", concluida).header("Authorization", aluno))
+                .andExpect(status().isOk());
+        http.perform(post(base + "/execucoes").header("Authorization", aluno)).andExpect(status().isCreated());
+        Long atravessada = jdbc.queryForObject("SELECT max(id) FROM execucoes_treino WHERE treino_id = ?", Long.class, treino);
+
+        String alteracoes = "/admin/vinculos/" + periodo + "/alteracoes";
+        String correcao = "{\"operacao\":\"CORRECAO\",\"personalId\":4,\"motivo\":\"Cadastro incorreto\"}";
+        http.perform(post(alteracoes).header("Authorization", anterior)
+                .contentType(MediaType.APPLICATION_JSON).content(correcao)).andExpect(status().isForbidden());
+        http.perform(post(alteracoes).header("Authorization", admin)
+                .contentType(MediaType.APPLICATION_JSON).content(correcao)).andExpect(status().isConflict());
+        var fichaAtual = new com.fasterxml.jackson.databind.ObjectMapper().readTree(
+                http.perform(get(base + "/ficha").header("Authorization", anterior))
+                        .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray());
+        String ficha = """
+                {"nome":"Treino revisado","diasSemana":[],"versao":"%s","exercicios":[
+                    {"id":%d,"exercicioId":1,"seriesPrescritas":[{"numeroSerie":1,"repeticoes":10,"carga":11}]}
+                ]}
+                """.formatted(fichaAtual.path("versao").asText(), fichaAtual.path("exercicios").path(0).path("id").asLong());
+        CyclicBarrier largada = new CyclicBarrier(2);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var transferir = executor.submit(() -> {
+                largada.await(10, TimeUnit.SECONDS);
+                return http.perform(post(alteracoes).header("Authorization", admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"operacao":"TRANSFERENCIA","personalId":4,"motivo":"Mudança solicitada"}
+                                """)).andReturn().getResponse().getStatus();
+            });
+            var editar = executor.submit(() -> {
+                largada.await(10, TimeUnit.SECONDS);
+                return http.perform(put(base + "/ficha").header("Authorization", anterior)
+                        .contentType(MediaType.APPLICATION_JSON).content(ficha)).andReturn().getResponse().getStatus();
+            });
+            assertEquals(204, transferir.get(15, TimeUnit.SECONDS));
+            assertTrue(List.of(200, 403, 409).contains(editar.get(15, TimeUnit.SECONDS)));
+        }
+        assertEquals(2, jdbc.queryForObject("SELECT count(*) FROM vinculos_personal_aluno WHERE aluno_id = ?",
+                Integer.class, idAluno));
+        assertEquals(Boolean.TRUE, jdbc.queryForObject("""
+                SELECT a.encerrado_em = b.iniciado_em AND a.encerrado_por = 5 AND b.iniciado_por = 5
+                FROM vinculos_personal_aluno a JOIN vinculos_personal_aluno b ON b.aluno_id = a.aluno_id
+                WHERE a.id = ? AND b.encerrado_em IS NULL
+                """, Boolean.class, periodo));
+
+        http.perform(get(base + "/ficha").header("Authorization", anterior))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.treino.editavel").value(false));
+        http.perform(get(base + "/ficha").header("Authorization", novo)).andExpect(status().isForbidden());
+        http.perform(put(base).header("Authorization", anterior).contentType(MediaType.APPLICATION_JSON)
+                .content(nome)).andExpect(status().isForbidden());
+        http.perform(get("/execucoes/{id}", concluida).header("Authorization", anterior)).andExpect(status().isOk());
+        http.perform(get("/execucoes/{id}", concluida).header("Authorization", novo)).andExpect(status().isForbidden());
+        http.perform(post("/execucoes/{id}/finalizar", atravessada).header("Authorization", aluno))
+                .andExpect(status().isOk());
+        http.perform(get("/execucoes/{id}", atravessada).header("Authorization", aluno)).andExpect(status().isOk());
+        http.perform(get("/execucoes/{id}", atravessada).header("Authorization", anterior)).andExpect(status().isForbidden());
+        String historico = "/alunos/" + idAluno + "/acompanhamento/historico";
+        http.perform(get(historico).header("Authorization", anterior))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.itens.length()").value(1));
+        http.perform(get(historico).header("Authorization", novo))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.itens.length()").value(0));
+        http.perform(get("/personais/me/antigos-alunos").header("Authorization", anterior))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].email").doesNotExist());
     }
 
     private void aguardarDuasAtualizacoesBloqueadas() throws InterruptedException {

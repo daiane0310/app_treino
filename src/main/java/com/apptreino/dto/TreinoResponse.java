@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 public class TreinoResponse {
 
     private final Long id;
+    private final Boolean editavel;
     private final String nome;
     private final String descricao;
     private final boolean ativo;
@@ -19,6 +20,11 @@ public class TreinoResponse {
     private final LocalDateTime atualizadoEm;
 
     public TreinoResponse(Treino treino) {
+        this(treino, null);
+    }
+
+    public TreinoResponse(Treino treino, Boolean editavel) {
+        this.editavel = editavel;
         this.id = treino.getId();
         this.nome = treino.getNome();
         this.descricao = treino.getDescricao();
@@ -31,6 +37,8 @@ public class TreinoResponse {
         this.criadoEm = treino.getCriadoEm();
         this.atualizadoEm = treino.getAtualizadoEm();
     }
+
+    public Boolean getEditavel() { return editavel; }
 
     public Long getId() {
         return id;

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { criarVinculo, erroAdmin, type Pagina, type Vinculo } from '../../services/adminService'
+import { alterarVinculo, criarVinculo, erroAdmin, type OperacaoVinculo, type Pagina, type Vinculo } from '../../services/adminService'
 import type { UsuarioMeResponse } from '../../types/auth'
 import { Busca, Resultados, Titulo } from './AdminShared'
 import { useAdminQuery } from './useAdminQuery'
@@ -28,6 +28,55 @@ function Seletor({ tipo, selecionado, selecionar }: {
       </li>)}</ul>}
     </Resultados>
   </section>
+}
+
+function GerenciarVinculo({ vinculo, atualizado }: { vinculo: Vinculo; atualizado: () => void }) {
+  const [operacao, setOperacao] = useState<OperacaoVinculo>()
+  const [motivo, setMotivo] = useState('')
+  const [personal, setPersonal] = useState<UsuarioMeResponse>()
+  const [ocupado, setOcupado] = useState(false)
+  const [erro, setErro] = useState('')
+
+  async function salvar(event: React.FormEvent) {
+    event.preventDefault()
+    if (!operacao || ocupado) return
+    if (!window.confirm(`Confirma a operação para ${vinculo.alunoNome}?`)) return
+    setOcupado(true)
+    setErro('')
+    try {
+      await alterarVinculo(vinculo.id, operacao, motivo, personal?.id)
+      setOperacao(undefined)
+      atualizado()
+    } catch (error) {
+      setErro(erroAdmin(error).mensagem)
+    } finally {
+      setOcupado(false)
+    }
+  }
+
+  if (vinculo.encerradoEm) return <div>
+    <small>Encerrado em {new Date(vinculo.encerradoEm).toLocaleString('pt-BR')}</small>
+    <p>{vinculo.tipoEncerramento === 'CORRECAO' ? 'Correção' : vinculo.tipoEncerramento === 'TRANSFERENCIA' ? 'Transferência' : 'Encerramento'} · {vinculo.motivoEncerramento}</p>
+  </div>
+  if (!operacao) return <button type="button" className={s.secondary} onClick={() => setOperacao('ENCERRAMENTO')}>Gerenciar vínculo</button>
+
+  return <form onSubmit={e => void salvar(e)} aria-label={`Gerenciar vínculo de ${vinculo.alunoNome}`}>
+    {erro && <p className={s.error} role="alert">{erro}</p>}
+    <label>Operação <select value={operacao} onChange={e => {
+      setOperacao(e.target.value as OperacaoVinculo)
+      setPersonal(undefined)
+    }}>
+      <option value="ENCERRAMENTO">Encerrar vínculo</option>
+      <option value="TRANSFERENCIA">Transferir aluno</option>
+      <option value="CORRECAO">Corrigir vínculo sem treinos</option>
+    </select></label>
+    {operacao !== 'ENCERRAMENTO' && <Seletor tipo="PERSONAL" selecionado={personal} selecionar={setPersonal} />}
+    <label>Motivo <textarea required maxLength={500} value={motivo} onChange={e => setMotivo(e.target.value)} /></label>
+    <div className={s.actions}>
+      <button className={s.primary} type="submit" disabled={ocupado || !motivo.trim() || (operacao !== 'ENCERRAMENTO' && !personal)}>Confirmar alteração</button>
+      <button type="button" className={s.secondary} disabled={ocupado} onClick={() => { setOperacao(undefined); setErro(''); setMotivo(''); setPersonal(undefined) }}>Cancelar</button>
+    </div>
+  </form>
 }
 
 export default function AdminVinculos() {
@@ -103,6 +152,12 @@ export default function AdminVinculos() {
         <ul className={s.list}>{itens.map(v => <li key={v.id} className={s.pair}>
           <div><small>Aluno</small><strong>{v.alunoNome}</strong></div>
           <div><small>Personal</small><strong>{v.personalNome}</strong></div>
+          <div><small>{v.iniciadoEm ? `Iniciado em ${new Date(v.iniciadoEm).toLocaleString('pt-BR')}` : 'Início legado sem fuso confirmado'}</small>
+            <GerenciarVinculo vinculo={v} atualizado={() => {
+              setMensagem('Vínculo atualizado com sucesso.')
+              consulta.atualizar()
+            }} />
+          </div>
         </li>)}</ul>}
       </Resultados>
     </section>

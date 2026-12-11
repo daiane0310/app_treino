@@ -1,6 +1,7 @@
 export type DiaSemana = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY'
 
 export interface TreinoResponse {
+  editavel?: boolean | null
   id: number
   nome: string
   descricao: string | null
