@@ -21,6 +21,8 @@ import PersonalHomePage from '../pages/personal/PersonalHomePage'
 import { PersonalAcompanhamento, PersonalResultado } from '../pages/personal/PersonalAcompanhamento'
 import PersonalFichaPage from '../pages/personal/PersonalFichaPage'
 import PersonalTreinoPage from '../pages/personal/PersonalTreinoPage'
+import CatalogoPersonal from '../pages/personal/CatalogoPersonal'
+import ModelosFicha from '../pages/personal/ModelosFicha'
 import ProtectedRoute from './ProtectedRoute'
 import PublicOnlyRoute from './PublicOnlyRoute'
 import RoleRoute from './RoleRoute'
@@ -54,6 +56,10 @@ function AppRoutes() {
           <Route path="/personal" element={<PersonalLayout />}>
             <Route index element={<PersonalHomePage />} />
             <Route path="alunos" element={<PersonalAlunosPage />} />
+            <Route path="exercicios" element={<CatalogoPersonal />} />
+            <Route path="modelos" element={<ModelosFicha base="/personal/modelos" />} />
+            <Route path="modelos/novo" element={<PersonalFichaPage modelos="/personal/modelos" />} />
+            <Route path="modelos/:modeloId" element={<PersonalFichaPage modelos="/personal/modelos" />} />
             <Route
               path="alunos/:alunoId"
               element={<PersonalAlunoPage />}
@@ -88,6 +94,9 @@ function AppRoutes() {
             <Route path="usuarios/:id" element={<AdminUsuarioDetalhe />} />
             <Route path="vinculos" element={<AdminVinculos />} />
             <Route path="exercicios" element={<AdminExercicios />} />
+            <Route path="modelos" element={<ModelosFicha base="/admin/modelos" />} />
+            <Route path="modelos/novo" element={<PersonalFichaPage modelos="/admin/modelos" />} />
+            <Route path="modelos/:modeloId" element={<PersonalFichaPage modelos="/admin/modelos" />} />
           </Route>
         </Route>
       </Route>

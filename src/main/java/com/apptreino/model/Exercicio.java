@@ -28,6 +28,9 @@ public class Exercicio {
     @Column(nullable = false)
     private boolean ativo;
 
+    @Column(name = "personal_id", updatable = false)
+    private Long personalId;
+
     @Column(name = "criado_em", nullable = false, updatable = false)
     private LocalDateTime criadoEm;
 
@@ -38,6 +41,11 @@ public class Exercicio {
     }
 
     public Exercicio(String nome, String descricao, boolean ativo) {
+        this(nome, descricao, ativo, null);
+    }
+
+    public Exercicio(String nome, String descricao, boolean ativo, Long personalId) {
+        this.personalId = personalId;
         this.nome = nome;
         this.descricao = descricao;
         this.ativo = ativo;
@@ -63,6 +71,10 @@ public class Exercicio {
 
     public Long getId() {
         return id;
+    }
+
+    public Long getPersonalId() {
+        return personalId;
     }
 
     public String getNome() {

@@ -23,3 +23,6 @@
 .form .save { background: var(--color-primary-strong); color: var(--color-on-primary); }
 .form .status { display: flex; align-items: center; }
 .error { padding: var(--space-3); background: var(--color-error-soft); color: var(--color-error); }
+
+.exercises > label { display: grid; gap: var(--space-2); font-weight: 600; }
+.exercises > label input { width: 100%; padding: var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-md); }

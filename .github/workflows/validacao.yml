@@ -51,6 +51,7 @@ jobs:
             target/aluno-screenshots/
             target/personal-screenshots/
             target/fichas-screenshots/
+            target/catalogo-screenshots/
           if-no-files-found: ignore
       - name: Validar a PWA no build de produção
         working-directory: frontend
