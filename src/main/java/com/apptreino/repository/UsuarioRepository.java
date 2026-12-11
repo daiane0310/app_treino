@@ -13,6 +13,10 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
     Optional<Usuario> findByEmail(String email);
 
+    // Serializa alterações do vínculo sem bloquear as referências FK criadas durante a prescrição.
+    @Query(value = "select * from usuarios where id = :id for no key update", nativeQuery = true)
+    Optional<Usuario> findByIdForVinculo(Long id);
+
     long countByTipo(TipoUsuario tipo);
 
     @Query("""
@@ -21,7 +25,7 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
               and (locate(lower(:busca), lower(u.nome)) > 0
                    or locate(lower(:busca), lower(u.email)) > 0 or :busca = '')
               and (:semVinculo = false or (u.tipo = com.apptreino.model.TipoUsuario.ALUNO
-                   and not exists (select v.id from VinculoPersonalAluno v where v.aluno = u)))
+                   and not exists (select v.id from VinculoPersonalAluno v where v.aluno = u and v.encerradoEm is null)))
             """)
     Page<Usuario> pesquisar(String busca, TipoUsuario tipo, boolean semVinculo, Pageable pagina);
 }

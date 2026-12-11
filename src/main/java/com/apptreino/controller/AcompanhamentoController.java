@@ -111,7 +111,7 @@ public class AcompanhamentoController {
             return new Escopo(alunoId, null);
         }
         if (alunoId != null && usuario.getTipo() == TipoUsuario.PERSONAL
-                && vinculos.existsByPersonalIdAndAlunoId(usuario.getId(), alunoId)) {
+                && vinculos.temVinculoHistorico(usuario.getId(), alunoId)) {
             return new Escopo(alunoId, usuario.getId());
         }
         throw new AccessDeniedException("Acompanhamento indisponível para esta conta");

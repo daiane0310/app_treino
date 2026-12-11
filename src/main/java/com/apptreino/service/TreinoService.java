@@ -48,7 +48,7 @@ public class TreinoService {
 
         Usuario solicitante = buscarUsuarioAutenticado(authentication);
         Usuario aluno = buscarAluno(alunoId);
-        VinculoPersonalAluno vinculo = vinculoRepository.findByAlunoId(alunoId)
+        VinculoPersonalAluno vinculo = vinculoRepository.bloquearVinculoAtual(alunoId)
                 .orElseThrow(() -> new IllegalStateException("Aluno não possui vínculo com um personal"));
 
         Usuario personal = definirPersonalDoTreino(solicitante, vinculo);
@@ -60,6 +60,7 @@ public class TreinoService {
                 request.isAtivo()
         );
 
+        treino.atribuirPeriodo(vinculo);
         if (request.getDiasSemana() != null) treino.programarSemana(request.getDiasSemana());
         return new TreinoResponse(treinoRepository.save(treino));
     }
@@ -77,10 +78,13 @@ public class TreinoService {
         if (solicitante.getTipo() == TipoUsuario.ADMIN) {
             treinos = treinoRepository.findAllByAlunoId(alunoId);
         } else if (solicitante.getTipo() == TipoUsuario.PERSONAL) {
-            if (!vinculoRepository.existsByPersonalIdAndAlunoId(solicitante.getId(), alunoId)) {
+            if (!vinculoRepository.temVinculoHistorico(solicitante.getId(), alunoId)) {
                 throw new AccessDeniedException("Aluno não está vinculado ao personal autenticado");
             }
-            treinos = treinoRepository.findAllByPersonalIdAndAlunoId(solicitante.getId(), alunoId);
+            var atual = vinculoRepository.findByAlunoId(alunoId);
+            return treinoRepository.findAllByPersonalIdAndAlunoId(solicitante.getId(), alunoId).stream()
+                    .map(t -> new TreinoResponse(t, atual.filter(t::pertenceAoPeriodo).isPresent()))
+                    .toList();
         } else {
             throw new AccessDeniedException("Usuário sem permissão para consultar estes treinos");
         }
@@ -140,6 +144,11 @@ public class TreinoService {
                 .orElseThrow(() -> new NoSuchElementException("Treino não encontrado"));
 
         validarPermissaoDeConsulta(solicitante, treino);
+        if (solicitante.getTipo() == TipoUsuario.PERSONAL) {
+            boolean editavel = vinculoRepository.findByAlunoId(treino.getAluno().getId())
+                    .filter(treino::pertenceAoPeriodo).isPresent();
+            return new TreinoResponse(treino, editavel);
+        }
         return new TreinoResponse(treino);
     }
 
@@ -187,17 +196,12 @@ public class TreinoService {
     }
 
     private void validarPermissaoDeEdicao(Usuario solicitante, Treino treino) {
-        if (solicitante.getTipo() == TipoUsuario.ADMIN) {
-            return;
-        }
-
-        if (solicitante.getTipo() != TipoUsuario.PERSONAL
-                || !solicitante.getId().equals(treino.getPersonal().getId())
-                || !vinculoRepository.existsByPersonalIdAndAlunoId(
-                        solicitante.getId(),
-                        treino.getAluno().getId()
-                )) {
-            throw new AccessDeniedException("Treino não pertence ao personal autenticado");
+        boolean autorizado = solicitante.getTipo() == TipoUsuario.ADMIN
+                || (solicitante.getTipo() == TipoUsuario.PERSONAL
+                    && solicitante.getId().equals(treino.getPersonal().getId()));
+        if (!autorizado || vinculoRepository.bloquearVinculoAtual(treino.getAluno().getId())
+                .filter(treino::pertenceAoPeriodo).isEmpty()) {
+            throw new AccessDeniedException("A edição exige o período ativo da prescrição");
         }
     }
 
@@ -207,11 +211,7 @@ public class TreinoService {
         }
 
         if (solicitante.getTipo() == TipoUsuario.PERSONAL
-                && solicitante.getId().equals(treino.getPersonal().getId())
-                && vinculoRepository.existsByPersonalIdAndAlunoId(
-                        solicitante.getId(),
-                        treino.getAluno().getId()
-                )) {
+                && treinoRepository.podeConsultar(treino.getId(), solicitante.getId())) {
             return;
         }
 

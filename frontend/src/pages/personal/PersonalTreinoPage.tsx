@@ -73,11 +73,11 @@ function Detalhe({ alunoId, treinoId }: { alunoId: number; treinoId: number }) {
         <p className={styles.studentName}>{ficha.treino.alunoNome}</p>
         {ficha.treino.descricao && <p className={styles.description}>{ficha.treino.descricao}</p>}
         <p>{ficha.treino.diasSemana?.length ? ficha.treino.diasSemana.map(dia => dias[dia]).join(' · ') : 'Sem programação semanal'}</p>
-        <div className={styles.workoutHeaderActions}>
+        {ficha.treino.editavel !== false && <div className={styles.workoutHeaderActions}>
           {!excluindo && <Link className={styles.editWorkoutButton} to="ficha">Editar ficha</Link>}
           <button className={styles.deactivateWorkoutButton} type="button" disabled={excluindo}
             onClick={() => void excluir()}>{excluindo ? 'Excluindo…' : 'Excluir treino'}</button>
-        </div>
+        </div>}
         {erroExclusao && <p role="alert">{erroExclusao}</p>}
       </header>
       <section aria-labelledby="prescricao">

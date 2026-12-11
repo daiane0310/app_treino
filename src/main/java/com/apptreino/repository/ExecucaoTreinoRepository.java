@@ -36,14 +36,25 @@ public interface ExecucaoTreinoRepository extends JpaRepository<ExecucaoTreino, 
 
     List<ExecucaoTreino> findAllByAlunoIdOrderByIniciadoEmDesc(Long alunoId);
 
-    String ESCOPO = """
-            e.aluno.id = :aluno and (:personal is null or
-              (e.treino.personal.id = :personal and exists (
+    String ESCOPO_PERSONAL = """
+            e.treino.personal.id = :personal and exists (
                 select v.id from VinculoPersonalAluno v
-                where v.aluno.id = :aluno and v.personal.id = :personal
-                  and e.treino.criadoEm >= v.criadoEm
-              )))
+                where v.aluno.id = e.aluno.id and v.personal.id = :personal
+                  and (v.tipoEncerramento is null or v.tipoEncerramento <> 'CORRECAO')
+                  and (
+                    (e.treino.periodo.id = v.id
+                      and (v.iniciadoEm is null or e.iniciadoEm >= v.iniciadoEm)
+                      and (v.encerradoEm is null or (
+                         e.status = com.apptreino.model.StatusExecucaoTreino.CONCLUIDO
+                         and e.finalizadoEm < v.encerradoEm and e.iniciadoEm < v.encerradoEm)))
+                    or (e.treino.periodo is null and v.iniciadoEm is null and v.encerradoEm is null
+                        and e.treino.criadoEm >= v.criadoEm)
+                  ))
             """;
+    String ESCOPO = " e.aluno.id = :aluno and (:personal is null or (" + ESCOPO_PERSONAL + ")) ";
+
+    @Query("select count(e) > 0 from ExecucaoTreino e where e.id = :id and " + ESCOPO_PERSONAL)
+    boolean podeConsultarComoPersonal(long id, long personal);
 
     String PERIODO = " and (cast(:inicio as Instant) is null or e.iniciadoEm >= :inicio)"
             + " and (cast(:fim as Instant) is null or e.iniciadoEm < :fim)";
@@ -66,12 +77,8 @@ public interface ExecucaoTreinoRepository extends JpaRepository<ExecucaoTreino, 
     @Query("""
             select new com.apptreino.dto.PersonalResumoResponse$Atividade(
                 e.id, e.aluno.id, e.aluno.nome, e.treinoNomeSnapshot, e.iniciadoEm, e.status)
-            from ExecucaoTreino e
-            where e.treino.personal.id = :personal and exists (
-                select v.id from VinculoPersonalAluno v
-                where v.aluno = e.aluno and v.personal.id = :personal and e.treino.criadoEm >= v.criadoEm)
-            order by e.iniciadoEm desc, e.id desc
-            """)
+            from ExecucaoTreino e where
+            """ + ESCOPO_PERSONAL + " order by e.iniciadoEm desc, e.id desc")
     List<Atividade> atividadesRecentes(long personal, Pageable pagina);
 
     String EXERCICIOS = " from ExecucaoExercicio x join x.execucaoTreino e ";

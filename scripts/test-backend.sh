@@ -81,7 +81,7 @@ if [[ ${KADY_TEST_BROWSER:-0} == 1 ]]; then
   (
     cd frontend
     node tests/admin-real.mjs "$backend_port"
-    for perfil in aluno personal fichas catalogo; do
+    for perfil in aluno personal fichas catalogo vinculos; do
       arquivo="tests/${perfil}-real.mjs"
       if [[ -f $arquivo ]]; then node "$arquivo" "$backend_port"; fi
     done

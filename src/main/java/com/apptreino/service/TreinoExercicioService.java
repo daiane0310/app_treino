@@ -274,17 +274,12 @@ public class TreinoExercicioService {
     }
 
     private void validarAdministracaoDoTreino(Usuario solicitante, Treino treino) {
-        if (solicitante.getTipo() == TipoUsuario.ADMIN) {
-            return;
-        }
-
-        if (solicitante.getTipo() != TipoUsuario.PERSONAL
-                || !solicitante.getId().equals(treino.getPersonal().getId())
-                || !vinculoRepository.existsByPersonalIdAndAlunoId(
-                        solicitante.getId(),
-                        treino.getAluno().getId()
-                )) {
-            throw new AccessDeniedException("Treino não pertence ao personal autenticado");
+        boolean autorizado = solicitante.getTipo() == TipoUsuario.ADMIN
+                || (solicitante.getTipo() == TipoUsuario.PERSONAL
+                    && solicitante.getId().equals(treino.getPersonal().getId()));
+        if (!autorizado || vinculoRepository.bloquearVinculoAtual(treino.getAluno().getId())
+                .filter(treino::pertenceAoPeriodo).isEmpty()) {
+            throw new AccessDeniedException("A edição exige o período ativo da prescrição");
         }
     }
 
@@ -293,8 +288,8 @@ public class TreinoExercicioService {
             return;
         }
 
-        if (solicitante.getTipo() == TipoUsuario.PERSONAL) {
-            validarAdministracaoDoTreino(solicitante, treino);
+        if (solicitante.getTipo() == TipoUsuario.PERSONAL
+                && treinoRepository.podeConsultar(treino.getId(), solicitante.getId())) {
             return;
         }
 

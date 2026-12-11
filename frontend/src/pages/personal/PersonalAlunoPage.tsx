@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import EmptyState from '../../components/feedback/EmptyState'
 import ErrorState from '../../components/feedback/ErrorState'
-import { getMeusAlunos } from '../../services/alunoService'
+import { getAntigosAlunos, getMeusAlunos } from '../../services/alunoService'
 import { getTreinosDoAluno } from '../../services/treinoService'
 import type { AlunoResumoResponse } from '../../types/aluno'
 import type { TreinoResponse } from '../../types/treino'
@@ -21,7 +21,7 @@ function parseAlunoId(value: string | undefined): number | null {
 
 function PersonalAlunoPage() {
   const { alunoId: alunoIdParam } = useParams<{ alunoId: string }>()
-  const [aluno, setAluno] = useState<AlunoResumoResponse | null>(null)
+  const [aluno, setAluno] = useState<(Pick<AlunoResumoResponse, 'id' | 'nome'> & { email?: string }) | null>(null)
   const [treinos, setTreinos] = useState<TreinoResponse[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -51,10 +51,9 @@ function PersonalAlunoPage() {
       setCanRetry(false)
 
       try {
-        const alunos = await getMeusAlunos()
-        const alunoSelecionado = alunos.find(
-          (item) => item.id === alunoIdValidado,
-        )
+        const [alunos, antigos] = await Promise.all([getMeusAlunos(), getAntigosAlunos()])
+        const alunoSelecionado = alunos.find(item => item.id === alunoIdValidado)
+          ?? antigos.find(item => item.id === alunoIdValidado)
 
         if (!alunoSelecionado) {
           if (isActive) {
@@ -120,7 +119,7 @@ function PersonalAlunoPage() {
           <header className={styles.studentHeader}>
             <p className={styles.eyebrow}>Acompanhamento do aluno</p>
             <h1>{aluno.nome}</h1>
-            <p>{aluno.email}</p>
+            <p>{aluno.email ?? 'Vínculo encerrado · Consulta de histórico'}</p>
             <nav className={acompanhamento.actions} aria-label="Resultados do aluno">
               <Link className={acompanhamento.button} to="historico">Histórico de resultados</Link>
               <Link className={acompanhamento.button} to="evolucao">Evolução do aluno</Link>
@@ -133,7 +132,7 @@ function PersonalAlunoPage() {
                 <h2 id="workouts-title">Treinos</h2>
                 <p>Treinos atualmente atribuídos a este aluno.</p>
               </div>
-              <Link className={styles.createButton} to="treinos/novo">Criar treino</Link>
+              {aluno.email && <Link className={styles.createButton} to="treinos/novo">Criar treino</Link>}
             </div>
 
             {treinos.length === 0 ? (

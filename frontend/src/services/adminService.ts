@@ -22,6 +22,18 @@ export interface Vinculo {
   alunoId: number
   alunoNome: string
   criadoEm: string
+  iniciadoEm: string | null
+  encerradoEm: string | null
+  tipoEncerramento: OperacaoVinculo | null
+  motivoEncerramento: string | null
+  iniciadoPor: number | null
+  encerradoPor: number | null
+}
+
+export type OperacaoVinculo = 'ENCERRAMENTO' | 'TRANSFERENCIA' | 'CORRECAO'
+
+export async function alterarVinculo(id: number, operacao: OperacaoVinculo, motivo: string, personalId?: number) {
+  await api.post(`/admin/vinculos/${id}/alteracoes`, { operacao, motivo, personalId })
 }
 
 export interface Exercicio {

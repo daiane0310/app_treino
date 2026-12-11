@@ -38,6 +38,10 @@ public class Treino {
     @JoinColumn(name = "personal_id", nullable = false)
     private Usuario personal;
 
+    @ManyToOne
+    @JoinColumn(name = "vinculo_periodo_id", updatable = false)
+    private VinculoPersonalAluno periodo;
+
     @Column(nullable = false)
     private boolean ativo;
 
@@ -59,6 +63,19 @@ public class Treino {
         this.aluno = aluno;
         this.personal = personal;
         this.ativo = ativo;
+    }
+
+    public void atribuirPeriodo(VinculoPersonalAluno periodo) {
+        this.periodo = periodo;
+    }
+
+    public VinculoPersonalAluno getPeriodo() {
+        return periodo;
+    }
+
+    public boolean pertenceAoPeriodo(VinculoPersonalAluno atual) {
+        return atual.getPersonal().getId().equals(personal.getId())
+                && (periodo == null ? atual.getIniciadoEm() == null : periodo.getId().equals(atual.getId()));
     }
 
     public void atualizar(String nome, String descricao, boolean ativo) {

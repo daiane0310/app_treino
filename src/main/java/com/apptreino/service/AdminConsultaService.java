@@ -33,7 +33,7 @@ public class AdminConsultaService {
 
     public Resumo resumo() {
         return new Resumo(usuarios.countByTipo(TipoUsuario.ALUNO),
-                usuarios.countByTipo(TipoUsuario.PERSONAL), vinculos.count());
+                usuarios.countByTipo(TipoUsuario.PERSONAL), vinculos.countByEncerradoEmIsNull());
     }
 
     public PaginaAdminResponse<UsuarioMeResponse> usuarios(String busca, TipoUsuario tipo,

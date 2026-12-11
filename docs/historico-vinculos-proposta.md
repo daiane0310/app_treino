@@ -15,3 +15,19 @@ A V1 impõe uma linha única por aluno e registra apenas `criado_em`, sem fuso h
 O acompanhamento do Personal usa o vínculo atual e as prescrições desse Personal criadas a partir da data registrada do vínculo, comparando as duas datas locais já armazenadas. Ele não habilita acesso a antigos alunos. Essa regra provisória não reconstrói períodos nem normaliza horários antigos. A área do Aluno mantém seu histórico integral.
 
 Uma nova migration aditiva é necessária para a regra completa. Sua implementação, a política para sessões atravessadas e a interface de desvinculação e transferência dependem de aprovação. V1–V4 permanecem intactas.
+
+## Implementação V10 em revisão
+
+A V10 conserva os IDs e valores antigos. Acrescenta ao vínculo início e encerramento com fuso, operador, operação e motivo. Substitui a unicidade global por um índice de vínculo ativo por aluno. A nova referência da prescrição ao período usa chave estrangeira composta para garantir aluno e Personal compatíveis. A criação e a mudança de vínculo são serializadas por aluno, e a referência nova da prescrição é gravada com o período ativo bloqueado.
+
+Os vínculos legados continuam ativos e sem início absoluto imputado. Atribuímos a referência de período somente às novas prescrições. Antes do encerramento de um vínculo legado, mantemos o acesso já disponível. Depois, prescrições legadas sem período comprovado ficam restritas ao Aluno e ao ADMIN. O aluno mantém a possibilidade de executar os seus treinos já prescritos. Uma nova execução após o encerramento fica fora do intervalo autorizado para o antigo Personal. Prescrições vinculadas a períodos encerrados ficam somente para consulta, inclusive nas rotas usadas pelo editor de ficha.
+
+O corte é semiaberto. O Personal anterior consulta somente sessões comprovadamente concluídas antes do encerramento, iniciadas no período e ligadas a uma prescrição do próprio período. A mesma regra se aplica à listagem, aos gráficos, à frequência e à consulta direta. Para aprovação posterior, é preciso decidir se sessões iniciadas antes e concluídas depois do encerramento devem continuar ocultas ou ter visibilidade parcial com versionamento auditável dos resultados. Até essa decisão, somente Aluno e ADMIN consultam essas sessões.
+
+Correções ficam disponíveis para vínculos sem treinos ou histórico. A operação preserva o registro corrigido como evento administrativo e abre outro vínculo. Para vínculos com atividade, falta definir quando corrigir autoria/responsabilidade seria legítimo e quais consentimentos e evidências são necessários. A API retorna conflito até que exista política aprovada. A transferência registra motivo, operador e corte comum entre os períodos sem reatribuir os treinos.
+
+## Publicação e recuperação
+
+Exercitar a evolução V5 → V10 em uma cópia descartável representativa, conferindo contagens, relações, vínculos ativos, autoria e snapshots. Antes da publicação autorizada, registrar o ponto de recuperação da branch de teste, conferir o destino, suspender escritas durante a troca e guardar os SHAs das imagens. A checagem de Flyway ocorre na inicialização. Os ajustes V1–V5 permanecem intactos.
+
+Depois de registrar períodos encerrados ou múltiplos vínculos para um aluno, o backend antigo não é compatível com o comportamento novo, mesmo que consiga iniciar. Se houver falha, desabilitar ações administrativas e priorizar correção progressiva. Para validar uma recuperação anterior, criar uma branch isolada do backup e reconciliar quaisquer alterações posteriores antes de substituir um destino remoto.

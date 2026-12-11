@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
@@ -20,7 +20,6 @@ import java.util.NoSuchElementException;
 import java.util.List;
 
 @RestController
-@RequestMapping("/personais")
 public class VinculoPersonalAlunoController {
 
     private final VinculoPersonalAlunoService vinculoService;
@@ -29,7 +28,7 @@ public class VinculoPersonalAlunoController {
         this.vinculoService = vinculoService;
     }
 
-    @PostMapping("/{personalId}/alunos/{alunoId}")
+    @PostMapping("/personais/{personalId}/alunos/{alunoId}")
     public ResponseEntity<VinculoPersonalAlunoResponse> criarVinculo(
             @PathVariable Long personalId,
             @PathVariable Long alunoId,
@@ -42,13 +41,26 @@ public class VinculoPersonalAlunoController {
                 .body(new VinculoPersonalAlunoResponse(vinculo));
     }
 
-    @GetMapping("/me/alunos")
+    @GetMapping("/personais/me/alunos")
     public ResponseEntity<List<AlunoResumoResponse>> listarMeusAlunos(
             Authentication authentication
     ) {
         return ResponseEntity.ok(
                 vinculoService.listarAlunosDoPersonalAutenticado(authentication)
         );
+    }
+
+    public record Alteracao(VinculoPersonalAlunoService.Operacao operacao, Long personalId, String motivo) {}
+
+    @PostMapping("/admin/vinculos/{id}/alteracoes")
+    public ResponseEntity<Void> alterar(@PathVariable Long id, @RequestBody Alteracao pedido, Authentication auth) {
+        vinculoService.modificar(id, pedido.operacao(), pedido.personalId(), pedido.motivo(), auth);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/personais/me/antigos-alunos")
+    public List<VinculoPersonalAlunoService.AlunoHistorico> listarAntigos(Authentication auth) {
+        return vinculoService.listarAntigosAlunos(auth);
     }
 
     @ExceptionHandler(NoSuchElementException.class)

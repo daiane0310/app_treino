@@ -25,7 +25,7 @@ class AdminConsultaServiceTest {
     void resumoUsaOsTotaisDosRepositorios() {
         when(usuarios.countByTipo(TipoUsuario.ALUNO)).thenReturn(12L);
         when(usuarios.countByTipo(TipoUsuario.PERSONAL)).thenReturn(3L);
-        when(vinculos.count()).thenReturn(8L);
+        when(vinculos.countByEncerradoEmIsNull()).thenReturn(8L);
         assertEquals(new AdminConsultaService.Resumo(12, 3, 8), consulta.resumo());
     }
 
