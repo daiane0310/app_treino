@@ -1,3 +1,4 @@
+import { criarContaTeste, dadosSinteticos, obterEmail } from './contas-real-support.mjs'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
@@ -50,7 +51,7 @@ try {
   adminToken = admin.token
   const usuarios = []
   for (const [nome, conta, tipo] of perfis) {
-    usuarios.push(await api('POST', '/usuarios', 201, { nome, email: `${conta}@example.test`, senha, tipo }))
+    usuarios.push(await criarContaTeste(api, { nome, email: `${conta}@example.test`, senha, tipo }))
   }
   await api('POST', `/personais/${usuarios[0].id}/alunos/${usuarios[2].id}`, 201)
   for (const [nome, descricao, ativo] of [
@@ -84,26 +85,67 @@ try {
   await page.getByRole('button', { name: 'Buscar', exact: true }).click()
   await page.getByRole('link', { name: 'Ver detalhes de Camila Duarte' }).click()
   await page.getByRole('heading', { name: 'Detalhes do usuário' }).waitFor()
-  await page.getByText('camila@example.test', { exact: true }).waitFor()
+  assert.equal(await page.getByLabel('E-mail', { exact: true }).inputValue(), 'camila@example.test')
   await page.getByRole('link', { name: 'Voltar aos usuários' }).click()
   await page.getByLabel('Perfil', { exact: true }).selectOption('PERSONAL')
   await page.getByText('Rafael Lima', { exact: true }).waitFor()
   assert.equal(await page.getByText('Lívia Martins', { exact: true }).count(), 0)
 
   await page.getByRole('link', { name: 'Cadastrar usuário' }).click()
-  await page.getByLabel('Nome', { exact: true }).fill('Joana Ribeiro')
-  await page.getByLabel('E-mail', { exact: true }).fill('camila@example.test')
-  await page.getByLabel('Senha', { exact: true }).fill(senha)
-  await page.getByLabel('Confirmar senha', { exact: true }).fill('outra-senha')
+  await page.getByLabel('Nome completo', { exact: true }).fill('Joana Ribeiro')
+  await page.getByLabel('E-mail', { exact: true }).fill('CAMila@example.test')
+  await page.getByLabel('CPF', { exact: true }).fill('11111111111')
+  const dadosJoana = dadosSinteticos('joana@example.test')
+  await page.getByLabel('Data de nascimento', { exact: true }).fill(dadosJoana.nascimento)
   await page.getByRole('button', { name: 'Salvar usuário' }).click()
-  await page.getByText('As senhas precisam coincidir.').waitFor()
-  await page.getByLabel('Confirmar senha', { exact: true }).fill(senha)
+  await page.getByText('Informe um CPF válido.').waitFor()
+  await page.getByLabel('CPF', { exact: true }).fill(dadosJoana.cpf)
   await page.getByRole('button', { name: 'Salvar usuário' }).click()
   await page.getByText('E-mail já cadastrado').waitFor()
   await page.getByLabel('E-mail', { exact: true }).fill('joana@example.test')
   await page.getByLabel('Perfil', { exact: true }).selectOption('PERSONAL')
   await page.getByRole('button', { name: 'Salvar usuário' }).click()
-  await page.getByText('Usuário cadastrado com sucesso.').waitFor()
+  await page.getByText('Usuário cadastrado. Envio do convite solicitado.').waitFor()
+
+  const convite = await obterEmail('joana@example.test')
+  const contaNova = await browser.newPage({ baseURL })
+  await contaNova.goto(convite.url.pathname + convite.url.hash)
+  await contaNova.getByRole('heading', { name: 'Primeiro acesso' }).waitFor()
+  await contaNova.waitForURL(url => !url.hash)
+  for (const [width, height, nome] of [[360, 800, 'mobile'], [768, 1024, 'tablet'], [1440, 900, 'desktop']]) {
+    await contaNova.setViewportSize({ width, height })
+    assert.equal(await contaNova.evaluate(() => document.documentElement.scrollWidth), width)
+    await contaNova.screenshot({ path: resolve(screenshots, `primeiro-acesso-${nome}.png`), fullPage: true })
+  }
+  await contaNova.getByLabel('Nova senha', { exact: true }).fill(senha)
+  await contaNova.getByLabel('Confirmar senha', { exact: true }).fill('outra-senha-ficticia')
+  await contaNova.getByRole('button', { name: 'Salvar senha' }).click()
+  await contaNova.getByText('As senhas precisam coincidir.').waitFor()
+  await contaNova.getByLabel('Confirmar senha', { exact: true }).fill(senha)
+  await contaNova.getByRole('button', { name: 'Salvar senha' }).click()
+  await contaNova.getByText('Senha definida com sucesso.').waitFor()
+  await login(contaNova, 'joana@example.test', '/personal')
+  await contaNova.close()
+
+  const recuperacao = await browser.newPage({ baseURL })
+  await recuperacao.goto('/login')
+  await recuperacao.getByRole('link', { name: 'Esqueci minha senha' }).click()
+  await recuperacao.getByRole('heading', { name: 'Recuperar senha' }).waitFor()
+  for (const [width, height, nome] of [[360, 800, 'mobile'], [768, 1024, 'tablet'], [1440, 900, 'desktop']]) {
+    await recuperacao.setViewportSize({ width, height })
+    assert.equal(await recuperacao.evaluate(() => document.documentElement.scrollWidth), width)
+    await recuperacao.screenshot({ path: resolve(screenshots, `recuperar-senha-${nome}.png`), fullPage: true })
+  }
+  await recuperacao.getByLabel('E-mail').fill('joana@example.test')
+  await recuperacao.getByRole('button', { name: 'Enviar instruções' }).click()
+  await recuperacao.getByText('Se houver uma conta disponível, você receberá as instruções por e-mail.').waitFor()
+  const linkRecuperacao = await obterEmail('joana@example.test')
+  await recuperacao.goto(linkRecuperacao.url.pathname + linkRecuperacao.url.hash)
+  await recuperacao.getByLabel('Nova senha', { exact: true }).fill(senha)
+  await recuperacao.getByLabel('Confirmar senha', { exact: true }).fill(senha)
+  await recuperacao.getByRole('button', { name: 'Salvar senha' }).click()
+  await recuperacao.getByText('Senha definida com sucesso.').waitFor()
+  await recuperacao.close()
 
   await menu.getByRole('link', { name: 'Vínculos' }).click()
   await page.getByRole('button', { name: 'Novo vínculo' }).click()
@@ -132,8 +174,9 @@ try {
   const telas = [
     ['painel', '/admin', 'Área Administrativa', page.getByText('Alunos cadastrados')],
     ['usuarios', '/admin/usuarios', 'Usuários', page.getByText('Camila Duarte', { exact: true })],
-    ['cadastro', '/admin/usuarios/novo', 'Cadastrar usuário', page.getByLabel('Confirmar senha')],
+    ['cadastro', '/admin/usuarios/novo', 'Cadastrar usuário', page.getByLabel('CPF')],
     ['vinculos', '/admin/vinculos', 'Vínculos', page.getByText('Marina Costa', { exact: true })],
+    ['conta', `/admin/usuarios/${usuarios[0].id}`, 'Detalhes do usuário', page.getByLabel('Data de nascimento')],
     ['catalogo', '/admin/exercicios', 'Catálogo de exercícios', page.getByText('Elevação lateral', { exact: true })],
   ]
   for (const [width, height, nome] of [[360, 800, 'mobile'], [768, 1024, 'tablet'], [1440, 900, 'desktop']]) {
@@ -143,7 +186,7 @@ try {
       await page.getByRole('heading', { name: titulo, exact: true }).waitFor()
       await conteudo.waitFor()
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, `${url} em ${width}px`)
-      if (nome !== 'tablet') await page.screenshot({ path: resolve(screenshots, `${arquivo}-${nome}.png`), fullPage: true })
+      if (nome !== 'tablet' || ['cadastro', 'conta'].includes(arquivo)) await page.screenshot({ path: resolve(screenshots, `${arquivo}-${nome}.png`), fullPage: true })
     }
     console.log(`Telas administrativas verificadas em ${width}×${height}`)
   }

@@ -41,6 +41,7 @@ public class JwtService {
                 .claim("id", usuario.getId())
                 .claim("email", usuario.getEmail())
                 .claim("tipo", usuario.getTipo().name())
+                .claim("versaoSessao", usuario.getVersaoSessao())
                 .issuedAt(agora)
                 .expiration(expiracao)
                 .signWith(signingKey, Jwts.SIG.HS256)

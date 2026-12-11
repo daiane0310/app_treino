@@ -3,6 +3,9 @@ package com.apptreino.controller;
 import com.apptreino.dto.LoginRequest;
 import com.apptreino.dto.LoginResponse;
 import com.apptreino.model.Usuario;
+import com.apptreino.model.StatusConta;
+import com.apptreino.service.ContaService;
+import org.springframework.data.domain.PageRequest;
 import com.apptreino.repository.UsuarioRepository;
 import com.apptreino.security.JwtService;
 import org.springframework.http.HttpStatus;
@@ -46,9 +49,17 @@ public class AuthController {
             return credenciaisInvalidas();
         }
         Optional<Usuario> usuarioEncontrado = usuarioRepository.findByEmail(loginRequest.getEmail());
+        if (usuarioEncontrado.isEmpty()) {
+            var correspondencias = usuarioRepository.buscarPorEmailNormalizado(
+                    ContaService.normalizarEmail(loginRequest.getEmail()), PageRequest.of(0, 2));
+            if (correspondencias.size() == 1) {
+                usuarioEncontrado = Optional.of(correspondencias.getFirst());
+            }
+        }
         String hash = usuarioEncontrado.map(Usuario::getSenha).orElse(hashDeComparacao);
         boolean senhaValida = passwordEncoder.matches(loginRequest.getSenha(), hash);
-        if (usuarioEncontrado.isEmpty() || !senhaValida) {
+        if (usuarioEncontrado.isEmpty() || !senhaValida
+                || usuarioEncontrado.get().getStatus() != StatusConta.ATIVA) {
             return credenciaisInvalidas();
         }
 

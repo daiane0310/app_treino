@@ -1,6 +1,6 @@
 import { isAxiosError } from 'axios'
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
 import { useBackendAvailability } from '../../hooks/useBackendAvailability'
 import { getHomePath } from '../../routes/routeUtils'
@@ -160,6 +160,7 @@ function LoginPage() {
             {isSubmitting ? 'Entrando...' : 'Entrar'}
           </button>
         </form>
+        <Link className={styles.contaLink} to="/esqueci-minha-senha">Esqueci minha senha</Link>
       </section>
     </main>
   )

@@ -14,6 +14,8 @@ public record CadastroUsuarioRequest(
         @JsonDeserialize(using = CampoTexto.class) String email,
         @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
         @JsonDeserialize(using = CampoTexto.class) String senha,
+        @JsonDeserialize(using = CampoTexto.class) String cpf,
+        @JsonDeserialize(using = CampoTexto.class) String nascimento,
         @JsonDeserialize(using = CampoTexto.class) String tipo
 ) {
     @Override

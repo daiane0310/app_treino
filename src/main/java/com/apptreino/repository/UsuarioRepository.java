@@ -13,6 +13,12 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
     Optional<Usuario> findByEmail(String email);
 
+    @Query("""
+            select u from Usuario u
+            where lower(trim(u.email)) = :email
+            """)
+    java.util.List<Usuario> buscarPorEmailNormalizado(String email, Pageable limite);
+
     long countByTipo(TipoUsuario tipo);
 
     @Query("""
