@@ -350,11 +350,19 @@ class VersaoResultadosPostgresTest {
     }
 
     @Test
+    void migracaoDeCatalogoMantemExercicioLegadoNoCatalogoGeral() {
+        assertEquals(Boolean.TRUE, jdbc.queryForObject(
+                "SELECT success FROM flyway_schema_history WHERE version = '7'", Boolean.class));
+        assertEquals(Boolean.TRUE, jdbc.queryForObject(
+                "SELECT personal_id IS NULL FROM exercicios WHERE id = 1", Boolean.class));
+    }
+
+    @Test
     void migraLegadoEImpedePerdaDeResultadosConcorrentes() throws Exception {
         String aluno = token("aluno@example.test");
         String outro = token("outro@example.test");
         assertEquals(List.of("1", "2", "3", "4", "5"), jdbc.queryForList(
-                "SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank", String.class));
+                "SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank LIMIT 5", String.class));
         http.perform(get("/execucoes/1").header("Authorization", aluno))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.exercicios[0].versaoResultados").value(0))
