@@ -11,10 +11,25 @@ Base publicada para a revisão: `4945af4d0d9bf123d7ba0a69d5055c38153e8d3b`. A va
 5. Vincule uma cópia isolada do mesmo SHA a `app-treino-teste` na Vercel. Verifique Node.js 24 e `VITE_API_URL` no ambiente Production do projeto de teste. Publique manualmente no endereço de teste e confira login, edição da ficha, execução, PWA e isolamento entre perfis. Use contas e arquivos fictícios.
 6. Em caso de falha, interrompa a publicação. Restaure primeiro o frontend anterior. Antes de restaurar o backend anterior, verifique sua compatibilidade com o esquema resultante. Para recuperação do banco, restaure o ponto aprovado em uma branch isolada e compare dados e histórico antes de autorizar qualquer troca de conexão.
 
+## Esquema e configuração
+
+| Versão | Alteração | Tratamento do legado |
+|---|---|---|
+| V6 | Estado da conta, CPF, nascimento, versão de sessão, registro administrativo e links de autenticação | Preserva hashes, status ativo e sessões antigas. CPF e nascimento continuam opcionais para dados legados. |
+| V7 | Propriedade no catálogo de exercícios e tabela de modelos | Exercícios existentes continuam no catálogo geral. Fichas copiadas têm prescrições e séries próprias. |
+| V9 | Metadados de mídia e fila de remoção de objetos | Arquivos ficam fora do PostgreSQL. A V9 preserva prescrições e resultados existentes. |
+| V10 | Delimitação de vínculos por período e referência explícita em novos treinos | Mantém datas existentes. Quando a data não puder ser comprovada, o início verificado permanece vazio. |
+
+O descarte de execução usa o estado CANCELADO e o cronômetro usa os horários já persistidos na V1. Essa frente dispensa uma V8. Aplique as novas migrations conjuntamente em ordem crescente a partir da V5.
+
+- E-mails reais requerem domínio verificado, origem HTTPS do frontend, remetente e uma chave restrita ao ambiente. Configure `APP_CONTAS_EMAIL_PROVEDOR=resend`, `APP_CONTAS_EMAIL_ORIGEM`, `APP_CONTAS_EMAIL_REMETENTE` e `APP_CONTAS_EMAIL_CHAVE` só após autorização. Os testes usam o simulador em loopback.
+- Mídia no Supabase requer bucket privado e credenciais dedicadas. Configure `APP_MEDIA_STORAGE=supabase`, `APP_MEDIA_SUPABASE_URL`, `APP_MEDIA_SUPABASE_BUCKET` e `APP_MEDIA_SUPABASE_KEY` exclusivamente no backend. Preserve backup do banco e dos arquivos de mídia.
+- Confirme o ponto de recuperação antes de habilitar a nova versão. Um deploy anterior pode não interpretar os estados novos ou o histórico de vínculos. Em caso de reversão, suspenda novas gravações antes de decidir entre restauração isolada e uma correção progressiva.
+
 ## Decisões de vínculo a aprovar
 
 - **Sessão iniciada antes e concluída após o encerramento.** Proposta: o Aluno mantém a sessão e seu histórico integral. O Personal anterior fica sem acesso à sessão inteira, pois as séries realizadas não guardam um histórico de alterações com horário que permita separar os resultados de cada período.
-- **Vínculo incorreto com histórico.** Proposta: preservar a autoria e os relacionamentos originais. Corrigir o acompanhamento futuro com uma transferência auditada. Tratar eventual correção do histórico caso a caso, com prova da associação e aprovação explícita. Não retrodatamos períodos nem reatribuímos snapshots automaticamente.
+- **Vínculo incorreto com histórico.** Proposta: preservar a autoria e os relacionamentos originais. Corrigir o acompanhamento futuro com uma transferência auditada. Tratar eventual correção do histórico caso a caso, com prova da associação e aprovação explícita. Preservar as datas documentadas e a autoria original dos snapshots.
 
 ## Fornecedores para avaliação
 
