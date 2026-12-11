@@ -16,7 +16,7 @@ export async function obterEmail(email) {
   const origem = `http://127.0.0.1:${Number(process.env.KADY_TEST_EMAIL_PORT)}`
   for (let tentativa = 0; tentativa < 60; tentativa++) {
     const resp = await fetch(`${origem}/entrega?email=${encodeURIComponent(email)}`)
-    assert(res.ok)
+    assert(resp.ok)
     const { link } = await resp.json()
     if (link) {
       const url = new URL(link)
