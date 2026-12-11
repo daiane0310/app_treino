@@ -26,10 +26,11 @@ O descarte de execução usa o estado CANCELADO e o cronômetro usa os horários
 - Mídia no Supabase requer bucket privado e credenciais dedicadas. Configure `APP_MEDIA_STORAGE=supabase`, `APP_MEDIA_SUPABASE_URL`, `APP_MEDIA_SUPABASE_BUCKET` e `APP_MEDIA_SUPABASE_KEY` exclusivamente no backend. Preserve backup do banco e dos arquivos de mídia.
 - Confirme o ponto de recuperação antes de habilitar a nova versão. Um deploy anterior pode não interpretar os estados novos ou o histórico de vínculos. Em caso de reversão, suspenda novas gravações antes de decidir entre restauração isolada e uma correção progressiva.
 
-## Decisões de vínculo a aprovar
+## Regras de vínculo aprovadas em 11 de dezembro de 2026
 
-- **Sessão iniciada antes e concluída após o encerramento.** Proposta: o Aluno mantém a sessão e seu histórico integral. O Personal anterior fica sem acesso à sessão inteira, pois as séries realizadas não guardam um histórico de alterações com horário que permita separar os resultados de cada período.
-- **Vínculo incorreto com histórico.** Proposta: preservar a autoria e os relacionamentos originais. Corrigir o acompanhamento futuro com uma transferência auditada. Tratar eventual correção do histórico caso a caso, com prova da associação e aprovação explícita. Preservar as datas documentadas e a autoria original dos snapshots.
+- **Sessão que atravessa o encerramento.** Se iniciada antes e concluída depois do encerramento, a sessão permanece integralmente acessível ao Aluno e fica fora do acesso do antigo Personal.
+- **Correção de vínculo com histórico.** Cada caso deve passar por análise individual, com preservação de autoria, registros e datas originais. O fluxo administrativo de correção automática continua restrito a vínculos sem atividade.
+- **Transferência.** A operação preserva o histórico e aplica a cada Personal o escopo de seu período. A transferência registra o operador, o motivo e o instante de corte, preservando a associação original de treinos e snapshots.
 
 ## Fornecedores para avaliação
 
