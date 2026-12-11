@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { comApp } from './acompanhamento-real-support.mjs'
 
-await comApp(process.argv[2], 'catalogo-screenshots', async ({ api, abrir, capturar, criarDados }) => {
+await comApp(process.argv[2], 'catalogo-screenshots', async ({ api, abrir, capturar, criarDados, criarConta }) => {
   const a = await criarDados('catalogo-a')
   const b = await criarDados('catalogo-b')
   const { token: admin } = await api('POST', '/auth/login', 200, undefined, {
@@ -73,9 +73,12 @@ await comApp(process.argv[2], 'catalogo-screenshots', async ({ api, abrir, captu
   const anterior = await api('GET', ficha, 200, a.tokenPersonal)
   assert.equal(anterior.exercicios[0].seriesPrescritas[0].carga, 35)
 
-  const segundaAluna = await api('POST', '/usuarios', 201, admin, {
+  const conta = {
     nome: 'Marina Freitas', email: 'catalogo-segunda@example.test', senha: 'senha-ficticia-ci', tipo: 'ALUNO',
-  })
+  }
+  const segundaAluna = criarConta
+    ? await criarConta(admin, conta)
+    : await api('POST', '/usuarios', 201, admin, conta)
   await api('POST', `/personais/${a.personal.id}/alunos/${segundaAluna.id}`, 201, admin)
   await pagina.goto(`/personal/alunos/${segundaAluna.id}/treinos/novo`)
   await pagina.getByRole('button', { name: 'Usar modelo' }).click()
