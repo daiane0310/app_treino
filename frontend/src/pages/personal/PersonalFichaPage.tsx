@@ -11,6 +11,8 @@ import type { ExercicioResponse } from '../../types/exercicio'
 import type { DiaSemana } from '../../types/treino'
 import type { TreinoExercicioResponse } from '../../types/treinoExercicio'
 import { getErrorMessage } from '../../utils/getErrorMessage'
+import { MaterialEditor } from '../../components/midias/Midias'
+import { useMateriais } from '../../components/midias/useMateriais'
 import styles from './PersonalFichaPage.module.css'
 
 interface Item {
@@ -24,6 +26,7 @@ interface Item {
 }
 
 function Editor({ alunoId, treinoId }: { alunoId: number; treinoId?: number }) {
+  const midias = useMateriais('treinos', treinoId)
   const navigate = useNavigate()
   const base = `/personal/alunos/${alunoId}`
   const voltar = treinoId ? `${base}/treinos/${treinoId}` : base
@@ -157,6 +160,13 @@ function Editor({ alunoId, treinoId }: { alunoId: number; treinoId?: number }) {
         <label>Nome do treino<input value={nome} onChange={e => setNome(e.target.value)} maxLength={255} required /></label>
         <DiasSemana valor={dias} mudar={setDias} />
         <label>Descrição geral (opcional)<textarea rows={3} value={descricao} onChange={e => setDescricao(e.target.value)} /></label>
+        {treinoId && midias.pronto && <MaterialEditor treino={treinoId} exercicio={null}
+          material={midias.materiais.find(midia => midia.exercicio === null)} alterado={midias.repor} />}
+        {midias.erro && <p role="alert">{midias.erro}</p>}
+        {(!treinoId || !lista.every(item => item.original)) && <p>
+          Depois de salvar a ficha, abra a edição para anexar materiais aos novos itens.
+        </p>}
+
 
         <section className={styles.exercises} aria-labelledby="exercises-title">
           <h2 id="exercises-title">Exercícios da ficha</h2>
@@ -169,6 +179,9 @@ function Editor({ alunoId, treinoId }: { alunoId: number; treinoId?: number }) {
                   <button type="button" onClick={() => alterar(item.key, { legado: false, series: item.series.length ? item.series : [emptySerie()] })}>Individualizar séries</button>
                 </div> : <SeriesEditor value={item.series} onChange={series => alterar(item.key, { series })} />}
                 <label>Orientações<textarea value={item.observacoes} rows={2} onChange={e => alterar(item.key, { observacoes: e.target.value })} /></label>
+                {treinoId && item.original && midias.pronto && <MaterialEditor treino={treinoId} exercicio={item.original.id}
+                  material={midias.materiais.find(midia => midia.exercicio === item.original!.id)} alterado={midias.repor} />}
+
               </details>
               <div className={styles.actions}>
                 <button type="button" aria-label={`Subir ${item.nome}`} disabled={!index} onClick={() => mover(index, index - 1)}>↑ Subir</button>

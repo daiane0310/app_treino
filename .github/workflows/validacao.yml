@@ -37,6 +37,12 @@ jobs:
         env:
           KADY_TEST_BROWSER: '1'
         run: scripts/test-backend.sh
+      - name: Guardar capturas de materiais privados
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: kady-midias
+          path: target/midias-screenshots/
+          if-no-files-found: error
       - name: Guardar screenshots administrativos
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:

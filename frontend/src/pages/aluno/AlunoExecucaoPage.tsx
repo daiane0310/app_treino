@@ -8,6 +8,8 @@ import { alunoError, parseAlunoResourceId } from './alunoUtils'
 import { ResultadosDaSessao } from '../../components/acompanhamento/Resultados'
 import ConfirmarFinalizacao from './ConfirmarFinalizacao'
 import ExecucaoSeriesForm from './ExecucaoSeriesForm'
+import { MaterialVisual } from '../../components/midias/Midias'
+import { useMateriais } from '../../components/midias/useMateriais'
 import styles from './Aluno.module.css'
 
 export default function AlunoExecucaoPage() {
@@ -16,6 +18,7 @@ export default function AlunoExecucaoPage() {
   const [data, setData] = useState<ExecucaoTreinoDetalheResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [reload, setReload] = useState(0)
+  const midias = useMateriais('execucoes', data?.status === 'EM_ANDAMENTO' ? data.id : undefined)
   const [conclusao, setConclusao] = useState<number>()
   useEffect(() => {
     let active = true
@@ -28,6 +31,7 @@ export default function AlunoExecucaoPage() {
   if (id === null) return <ErrorState message="O identificador da execução é inválido." />
   if (error) return <ErrorState message={error} onRetry={() => setReload(value => value + 1)} />
   if (!data || data.id !== id) return <PageLoader />
+  const materialGeral = midias.materiais.find(midia => midia.exercicio === null)
   const labels = { EM_ANDAMENTO: 'Em andamento', CONCLUIDO: 'Concluído', CANCELADO: 'Cancelado' }
   return <main className={styles.page}>
     <Link to={`/aluno/treinos/${data.treinoId}`}>Voltar ao treino</Link>
@@ -38,12 +42,20 @@ export default function AlunoExecucaoPage() {
       {data.status === 'EM_ANDAMENTO'
         ? <p>Consulte a prescrição e salve o que realizou em cada exercício.</p>
         : <Link to="/aluno/historico">Abrir histórico</Link>}
+      {materialGeral && <MaterialVisual key={data.id} alvo={{ destino: 'execucoes', id: data.id }} material={materialGeral} />}
+      {midias.erro && <p role="alert">Os materiais demonstrativos estão indisponíveis.</p>}
       {conclusao === id && data.status === 'CONCLUIDO' && <p role="status">Treino concluído com sucesso.</p>}
     </header>
     {data.status !== 'EM_ANDAMENTO' ? <ResultadosDaSessao execucao={data} /> :
     <section aria-labelledby="session-exercises"><h2 id="session-exercises">Exercícios da sessão</h2>
       {!data.exercicios.length && <p>Nenhum exercício nesta sessão.</p>}
-      <div className={styles.list}>{[...data.exercicios].sort((a, b) => a.ordemPlanejada - b.ordemPlanejada).map(item => <ExecucaoSeriesForm key={`${data.id}-${item.id}`} item={item} execucaoId={data.id} editable={data.status === 'EM_ANDAMENTO'} />)}</div>
+      <div className={styles.list}>{[...data.exercicios].sort((a, b) => a.ordemPlanejada - b.ordemPlanejada).map(item => {
+        const material = midias.materiais.find(midia => midia.exercicio === item.id)
+        return <div key={`${data.id}-${item.id}`}>
+          {material && <MaterialVisual alvo={{ destino: 'execucoes', id: data.id }} material={material} />}
+          <ExecucaoSeriesForm item={item} execucaoId={data.id} editable={data.status === 'EM_ANDAMENTO'} />
+        </div>
+      })}</div>
       <ConfirmarFinalizacao key={data.id} id={data.id} concluido={sessao => {
         if (sessao.status === 'CONCLUIDO') setConclusao(sessao.id)
         setData(atual => atual?.id === sessao.id ? { ...atual, ...sessao } : atual)

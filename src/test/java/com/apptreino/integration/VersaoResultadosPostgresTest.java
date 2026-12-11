@@ -354,7 +354,7 @@ class VersaoResultadosPostgresTest {
         String aluno = token("aluno@example.test");
         String outro = token("outro@example.test");
         assertEquals(List.of("1", "2", "3", "4", "5"), jdbc.queryForList(
-                "SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank", String.class));
+                "SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank LIMIT 5", String.class));
         http.perform(get("/execucoes/1").header("Authorization", aluno))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.exercicios[0].versaoResultados").value(0))

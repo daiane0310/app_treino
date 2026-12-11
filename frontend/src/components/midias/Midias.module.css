@@ -1,0 +1,6 @@
+.midia { display: grid; min-width: 0; gap: var(--space-2); margin-block: var(--space-2); }
+.midia p { margin: 0; font-size: .9rem; }
+.midia button { min-height: 2.75rem; justify-self: start; }
+.midia input { width: 100%; }
+.acoes { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.arquivo { display: block; width: auto; max-width: 100%; height: auto; max-height: 24rem; object-fit: contain; margin-block: var(--space-2); }

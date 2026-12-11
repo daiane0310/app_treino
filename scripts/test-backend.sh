@@ -35,6 +35,7 @@ APP_TREINO_TEST_PG_PORT="$port" mvn -B "$@" clean verify
 # Um segundo banco vazio verifica a inicialização V1–V5 e a API pela rede.
 "${docker_cmd[@]}" exec "$postgres" createdb -p "$port" -U versao_test app_treino_http_teste
 log=$(mktemp)
+midias_dir=$(mktemp -d)
 backend_pid=
 cleanup() {
   if [[ -n $backend_pid ]]; then
@@ -42,6 +43,7 @@ cleanup() {
     wait "$backend_pid" 2>/dev/null || true
   fi
   rm -f "$log"
+  rm -rf "$midias_dir"
   "${docker_cmd[@]}" rm -f "$postgres" >/dev/null
 }
 trap cleanup EXIT
@@ -50,6 +52,7 @@ env -i PATH="$PATH" \
   DB_URL="jdbc:postgresql://127.0.0.1:$port/app_treino_http_teste?sslmode=disable" \
   DB_USERNAME=versao_test DB_PASSWORD='' JWT_SECRET="$(openssl rand -base64 48)" \
   APP_CORS_ALLOWED_ORIGINS=http://127.0.0.1 \
+  APP_MEDIA_STORAGE=local APP_MEDIA_LOCAL_DIRECTORY="$midias_dir" \
   java -jar target/app-treino-0.0.1-SNAPSHOT.jar --server.address=127.0.0.1 --server.port=0 \
   >"$log" 2>&1 &
 backend_pid=$!
@@ -80,6 +83,7 @@ python3 scripts/test-api.py "$backend_port"
 if [[ ${KADY_TEST_BROWSER:-0} == 1 ]]; then
   (
     cd frontend
+    node tests/midias-real.mjs "$backend_port"
     node tests/admin-real.mjs "$backend_port"
     for perfil in aluno personal fichas; do
       arquivo="tests/${perfil}-real.mjs"
