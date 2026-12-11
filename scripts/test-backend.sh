@@ -101,9 +101,8 @@ python3 scripts/test-api.py "$backend_port"
 if [[ ${KADY_TEST_BROWSER:-0} == 1 ]]; then
   (
     cd frontend
-    node tests/midias-real.mjs "$backend_port"
     node tests/admin-real.mjs "$backend_port"
-    for perfil in aluno personal fichas catalogo vinculos; do
+    for perfil in aluno personal fichas catalogo vinculos midias; do
       arquivo="tests/${perfil}-real.mjs"
       if [[ -f $arquivo ]]; then node "$arquivo" "$backend_port"; fi
     done
