@@ -12,7 +12,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -79,11 +78,6 @@ public class MidiaController {
     @ExceptionHandler(NoSuchElementException.class)
     ResponseEntity<Map<String, String>> ausente() {
         return ResponseEntity.status(404).body(Map.of("erro", "Material não encontrado"));
-    }
-
-    @ExceptionHandler(MaxUploadSizeExceededException.class)
-    ResponseEntity<Map<String, String>> limite() {
-        return ResponseEntity.status(413).body(Map.of("erro", "O arquivo ultrapassa 20 MiB"));
     }
 
     @ExceptionHandler(IOException.class)
