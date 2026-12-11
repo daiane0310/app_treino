@@ -15,7 +15,10 @@ export function useMateriais(destino: Alvo['destino'], id?: number) {
     if (id === undefined) return
     const controller = new AbortController()
     void api.get<Material[]>(base({ destino, id }), { signal: controller.signal })
-      .then(({ data }) => { if (!controller.signal.aborted) setEstado({ id, materiais: data }) })
+      .then(({ data }) => {
+        if (!Array.isArray(data)) throw new Error('Resposta de materiais inválida')
+        if (!controller.signal.aborted) setEstado({ id, materiais: data })
+      })
       .catch((err: unknown) => {
         if (!controller.signal.aborted) setEstado({ id, materiais: [], erro: getErrorMessage(err) })
       })

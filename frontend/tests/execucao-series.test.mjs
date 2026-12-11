@@ -20,6 +20,7 @@ test('mantém o rascunho em conflito e usa a versão recebida após recarregar e
       await page.route('**/api/usuarios/me', route => route.fulfill({
         json: { id: 1, nome: 'Aluno teste', email: 'aluno@example.test', tipo: 'ALUNO' },
       }))
+      await page.route('**/api/midias/execucoes/1', route => route.fulfill({ json: [] }))
       const exercise = {
         id: 7, formatoPrescricao: 'POR_SERIE', exercicioIdSnapshot: 8,
         exercicioNomeSnapshot: 'Supino', ordemPlanejada: 1, seriesPlanejadas: 1,
