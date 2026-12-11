@@ -32,12 +32,17 @@ class TreinoSeriesCompatibilityTest {
         var admin = new Usuario(2L, "Admin", "admin@example.test", "", TipoUsuario.ADMIN);
         when(auth.getName()).thenReturn(admin.getEmail());
         when(usuarios.findByEmail(admin.getEmail())).thenReturn(Optional.of(admin));
-        var treino = new Treino();
+        var aluno = new Usuario(1L, "Aluno", "aluno@example.test", "", TipoUsuario.ALUNO);
+        var personal = new Usuario(3L, "Personal", "personal@example.test", "", TipoUsuario.PERSONAL);
+        var vinculos = mock(VinculoPersonalAlunoRepository.class);
+        when(vinculos.bloquearVinculoAtual(aluno.getId()))
+                .thenReturn(Optional.of(new VinculoPersonalAluno(personal, aluno)));
+        var treino = new Treino("Treino", null, aluno, personal, true);
         var prescricao = new TreinoExercicio(treino, new Exercicio("Supino", null, true), 1, 4, "10-12", new BigDecimal("30"), "Orientação");
         when(treinos.findByIdForUpdate(10L)).thenReturn(Optional.of(treino));
         when(prescricoes.findByIdAndTreinoIdAndAtivoTrue(50L, 10L)).thenReturn(Optional.of(prescricao));
         when(prescricoes.saveAndFlush(prescricao)).thenReturn(prescricao);
-        var service = new TreinoExercicioService(prescricoes, treinos, mock(ExercicioRepository.class), usuarios, mock(VinculoPersonalAlunoRepository.class));
+        var service = new TreinoExercicioService(prescricoes, treinos, mock(ExercicioRepository.class), usuarios, vinculos);
         var request = new TreinoExercicioUpdateRequest();
         request.setOrdem(1);
         request.setObservacoes("Orientação");
